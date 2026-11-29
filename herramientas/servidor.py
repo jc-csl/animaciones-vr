@@ -11,6 +11,9 @@ Ventajas frente a "python -m http.server":
     asocia .js a text/plain y el navegador rechaza los módulos ES (página en negro).
   * Si el puerto está ocupado prueba el siguiente.
   * Desactiva la caché para ver los cambios al recargar.
+  * Genera modelos/catalogo.json AL VUELO en cada petición: si copias un .glb/.stl nuevo
+    a modelos/, aparece en el visor y en la galería con solo recargar la página
+    (y el fichero catalogo.json del disco se actualiza para que lo subas con git).
 Nota: en las gafas VR, el botón ENTER VR solo funciona con HTTPS o en localhost; desde la red
 local se ve la escena pero sin VR. Para VR usa la versión publicada en GitHub Pages.
 """
@@ -21,6 +24,12 @@ import sys
 import threading
 import webbrowser
 from pathlib import Path
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import generar_catalogo  # noqa: E402  (mismo directorio: herramientas/)
+
+CATALOG_LOCK = threading.Lock()  # el servidor atiende peticiones en paralelo
 
 ROOT = Path(__file__).resolve().parent.parent
 MIME = {
@@ -33,6 +42,26 @@ MIME = {
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, **MIME}
+
+    def do_GET(self):
+        if urlsplit(self.path).path == "/modelos/catalogo.json":
+            return self.send_catalog()
+        return super().do_GET()
+
+    def send_catalog(self):
+        try:
+            with CATALOG_LOCK:
+                if generar_catalogo.write_if_changed():
+                    print("  Catálogo actualizado: modelos/catalogo.json")
+                body = generar_catalogo.OUT.read_bytes()
+        except Exception as exc:  # no romper la web si un fichero da problemas
+            self.send_error(500, f"Error generando el catálogo: {exc}")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", MIME[".json"])
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")

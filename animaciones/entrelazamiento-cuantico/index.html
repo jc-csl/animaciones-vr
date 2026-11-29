@@ -1,895 +1,427 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quantum Entanglement Visualization</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css">
+    <title>Entrelazamiento cuántico — Par de Bell</title>
+    <meta name="description" content="Dos qubits entrelazados: medida, colapso, correlaciones y test de Bell (CHSH).">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🔗%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <link rel="stylesheet" href="../../shared/quantum.css">
+    <script src="../../shared/bloch-kit.js"></script>
+    <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+    </script>
     <style>
-        @keyframes gradientMove {
-            0% {
-                background-position: 0% 50%;
-            }
-            50% {
-                background-position: 100% 50%;
-            }
-            100% {
-                background-position: 0% 50%;
-            }
-        }
-        
-        body {
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            background: linear-gradient(135deg, #93c5fd, #60a5fa, #3b82f6, #60a5fa, #93c5fd);
-            background-size: 400% 400%;
-            animation: gradientMove 8s ease infinite;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            color: #2d3748;
-        }
-        #canvas-container {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-        }
-        #info-panel {
-            position: absolute;
-            bottom: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 65%;
-            max-width: 800px;
-            background: rgba(255, 255, 255, 0.95);
-            padding: 12px 20px;
-            box-sizing: border-box;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-            backdrop-filter: blur(10px);
-        }
-        .info-content {
-            text-align: center;
-        }
-        .equation-container {
-            position: absolute;
-            background: rgba(255, 255, 255, 0.95);
-            padding: 12px 20px;
-            border-radius: 12px;
-            font-size: 14px;
-            text-align: center;
-            width: 260px;
-            top: 66%;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-            backdrop-filter: blur(8px);
-            border: 2px solid rgba(255, 255, 255, 0.6);
-        }
-        #qubit-a-container {
-            left: 25%;
-            transform: translateX(-50%);
-        }
-        #qubit-b-container {
-            left: 75%;
-            transform: translateX(-50%);
-        }
-        #loading {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(255, 255, 255, 0.95);
-            color: #4a5568;
-            padding: 25px 50px;
-            border-radius: 15px;
-            font-size: 20px;
-            font-weight: 600;
-            z-index: 100;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-        }
-        .sphere-label {
-            position: absolute;
-            background: rgba(255, 255, 255, 0.95);
-            color: #2d3748;
-            padding: 6px 14px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            transform: translate(-50%, -50%);
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
-            border: 2px solid rgba(255, 255, 255, 0.7);
-        }
-        #qubit-a-label {
-            top: 28%;
-            left: 25%;
-        }
-        #qubit-b-label {
-            top: 28%;
-            left: 75%;
-        }
-        .state-indicator {
-            margin-top: 10px;
-            padding-top: 10px;
-            border-top: 2px solid rgba(102, 126, 234, 0.3);
-            font-size: 13px;
-            text-align: center;
-            color: #4a5568;
-            font-weight: 500;
-        }
-        .interactive-hint {
-            position: absolute;
-            top: 15px;
-            right: 20px;
-            background: rgba(255, 255, 255, 0.9);
-            color: #4a5568;
-            padding: 8px 16px;
-            border-radius: 10px;
-            font-size: 12px;
-            font-weight: 500;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-            text-align: center;
-            max-width: 200px;
-        }
-        .title {
-            position: absolute;
-            top: 15px;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 20px;
-            font-weight: 700;
-            background: rgba(255, 255, 255, 0.95);
-            color: #2d3748;
-            padding: 10px 22px;
-            border-radius: 12px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-            text-align: center;
-        }
-        .global-state {
-            position: absolute;
-            top: 60px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(255, 255, 255, 0.95);
-            padding: 8px 18px;
-            border-radius: 10px;
-            font-size: 16px;
-            text-align: center;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-            color: #2d3748;
-        }
-        h3 {
-            margin-top: 0;
-            margin-bottom: 6px;
-            color: #2d3748;
-            font-size: 16px;
-            font-weight: 700;
-        }
-        p {
-            margin: 3px 0;
-            font-size: 12px;
-            color: #4a5568;
-            line-height: 1.4;
-        }
-        .distance-label {
-            position: absolute;
-            top: 82%;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(255, 255, 255, 0.95);
-            color: #2d3748;
-            padding: 8px 16px;
-            border-radius: 10px;
-            font-size: 13px;
-            font-weight: 600;
-            text-align: center;
-            width: auto;
-            white-space: nowrap;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
-            border: 2px solid rgba(255, 255, 255, 0.6);
+        body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; }
+        header.top { position: static; transform: none; width: auto; padding: 10px 130px 0; pointer-events: auto; }
+        #scene { position: relative; inset: auto; min-height: 0; }
+        #panels { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 10px; padding: 0 12px 12px; }
+        #panels .panel { position: static; max-height: 46vh; }
+        .dir { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .dir h3 { margin: 0 0 2px; font-size: 13px; }
+        .dir .slider { grid-template-columns: 16px 1fr 44px; margin: 3px 0; }
+        .dirA h3 { color: #faa2c1; } .dirB h3 { color: #ffc078; }
+        table.counts { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; margin-top: 6px; }
+        table.counts th, table.counts td { padding: 3px 6px; text-align: right; border-bottom: 1px solid var(--border); }
+        table.counts th:first-child, table.counts td:first-child { text-align: left; }
+        .chsh-bar { position: relative; height: 16px; background: #243049; border-radius: 8px; margin: 18px 0 22px; }
+        .chsh-bar i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #4dabf7, #ffd43b); }
+        .chsh-bar .m { position: absolute; top: -6px; bottom: -6px; width: 2px; background: #fff; }
+        .chsh-bar .m span { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--muted); }
+        .local { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .local > div { background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; }
+        .eq { font-size: 16px; min-height: 40px; }
+        @media (max-width: 1100px) { #panels { grid-template-columns: 1fr 1fr; } #panels .panel:last-child { grid-column: span 2; } }
+        @media (max-width: 900px) {
+            body { display: block; height: auto; }
+            header.top { padding: 46px 12px 4px; }
+            #panels { grid-template-columns: 1fr; padding: 0; }
+            #panels .panel:last-child { grid-column: auto; }
         }
     </style>
 </head>
 <body>
-    <div id="loading">Loading Quantum Entanglement Simulation...</div>
-    <div id="canvas-container"></div>
-    
-    <div class="title">Anti-Symmetric Entanglement State</div>
-    
-    <div class="global-state">
-        <div id="global-equation">|\Psi\rangle = \frac{1}{\sqrt{2}}(|01\rangle - |10\rangle)</div>
-    </div>
-    
-    <div class="equation-container" id="qubit-a-container">
-        <div id="qubit-a-equation">|\psi_A\rangle = |0\rangle</div>
-        <div class="state-indicator" id="qubit-a-state">
-            Prob(|0⟩): 100.0%<br>
-            Prob(|1⟩): 0.0%
-        </div>
-    </div>
-    
-    <div class="equation-container" id="qubit-b-container">
-        <div id="qubit-b-equation">|\psi_B\rangle = |1\rangle</div>
-        <div class="state-indicator" id="qubit-b-state">
-            Prob(|0⟩): 0.0%<br>
-            Prob(|1⟩): 100.0%
-        </div>
-    </div>
-    
-    <div class="distance-label">Independent of physical distance</div>
-    
-    <div id="qubit-a-label" class="sphere-label">Qubit A</div>
-    <div id="qubit-b-label" class="sphere-label">Qubit B</div>
-    
-    <div class="interactive-hint">
-        Click and drag on the left sphere to modify the entangled state
-    </div>
-    
-    <div id="info-panel">
-        <div class="info-content">
-            <h3>Anti-Symmetric Entanglement</h3>
-            <p>This visualization demonstrates an anti-symmetric entangled state, also known as the Bell Ψ<sup>-</sup> state or singlet state.</p>
-            <p>In this state, when qubit A is measured to be |0⟩, qubit B will always be found in the opposite state |1⟩ and vice versa. The minus sign ensures the state is anti-symmetric under particle exchange.</p>
-            <p><strong>Note:</strong> This is the only Bell state that's rotationally invariant and shows perfect anti-correlation in all measurement bases.</p>
-        </div>
+    <header class="top">
+        <h1>Entrelazamiento cuántico · Par de Bell</h1>
+        <p>Dos qubits que forman un solo estado: cada uno por separado es completamente aleatorio, pero juntos están perfectamente correlacionados</p>
+    </header>
+
+    <div id="scene" aria-label="Esferas de Bloch de los qubits A y B"></div>
+
+    <div id="panels">
+        <section class="panel" aria-labelledby="h-par">
+            <h2 id="h-par">1 · Preparar y medir un par</h2>
+            <div class="row" style="margin-top:0">
+                <select id="state" aria-label="Estado del par">
+                    <option value="psi-">Ψ⁻ singlete (anticorrelado)</option>
+                    <option value="psi+">Ψ⁺</option>
+                    <option value="phi+">Φ⁺ (correlado)</option>
+                    <option value="phi-">Φ⁻</option>
+                    <option value="prod">|0⟩⊗|1⟩ sin entrelazar</option>
+                </select>
+                <button class="btn" id="reset">Nuevo par</button>
+            </div>
+            <div class="dir" style="margin-top:10px">
+                <div class="dirA">
+                    <h3>Dirección de medida de A (<i>a</i>)</h3>
+                    <div class="slider"><label for="ta">θ</label><input id="ta" type="range" min="0" max="180" value="0"><output id="ta-o">0°</output></div>
+                    <div class="slider"><label for="pa">φ</label><input id="pa" type="range" min="0" max="359" value="0"><output id="pa-o">0°</output></div>
+                    <div class="grid g3"><button class="btn small" data-dir="A:z">z</button><button class="btn small" data-dir="A:x">x</button><button class="btn small" data-dir="A:y">y</button></div>
+                </div>
+                <div class="dirB">
+                    <h3>Dirección de medida de B (<i>b</i>)</h3>
+                    <div class="slider"><label for="tb">θ</label><input id="tb" type="range" min="0" max="180" value="0"><output id="tb-o">0°</output></div>
+                    <div class="slider"><label for="pb">φ</label><input id="pb" type="range" min="0" max="359" value="0"><output id="pb-o">0°</output></div>
+                    <div class="grid g3"><button class="btn small" data-dir="B:z">z</button><button class="btn small" data-dir="B:x">x</button><button class="btn small" data-dir="B:a">= a</button></div>
+                </div>
+            </div>
+            <div class="row">
+                <button class="btn accent" id="measA">Medir A</button>
+                <button class="btn accent" id="measB">Medir B</button>
+            </div>
+            <div id="pair-out" class="result">Par recién preparado. Ninguno de los dos qubits tiene todavía un valor definido.</div>
+            <details class="help" style="margin-top:10px">
+                <summary>¿Qué estoy viendo?</summary>
+                <p>Cada esfera muestra el estado <b>local</b> de un qubit (su vector de Bloch reducido). En un estado de Bell ese vector tiene <b>longitud 0</b>: el punto en el centro significa «estado mezcla», un 50 % / 50 % en <i>cualquier</i> dirección. Un qubit entrelazado no tiene estado propio; solo lo tiene el par.</p>
+                <p>Al medir A en la dirección <i>a</i>, el par colapsa: A queda en ±<i>a</i> y B queda <b>a la vez</b> en un estado bien definido. En el singlete, ese estado apunta en la dirección opuesta, ∓<i>a</i>.</p>
+                <p><b>No se transmite información:</b> si Bob mide sin conocer el resultado de Alice, sigue viendo un 50 % / 50 % elija Alice lo que elija (compruébalo con la marginal de B en «Correlaciones»). La línea entre las esferas representa la correlación, no una señal.</p>
+                <p class="small">¿Buscas la animación anterior? <a href="original.html">Versión original</a></p>
+            </details>
+        </section>
+
+        <section class="panel" aria-labelledby="h-estado" aria-live="polite">
+            <h2 id="h-estado">Estado del par</h2>
+            <div id="eq" class="eq"></div>
+            <div id="eq2" class="eq" style="font-size:14px;min-height:0"></div>
+            <h2>Estados locales (vector de Bloch reducido)</h2>
+            <div class="local">
+                <div><b style="color:#74c0fc">A</b> · <span id="locA"></span></div>
+                <div><b style="color:#ff8787">B</b> · <span id="locB"></span></div>
+            </div>
+            <p class="small" id="conc"></p>
+            <h2>2 · Correlaciones (muchos pares)</h2>
+            <div class="row" style="margin-top:0">
+                <button class="btn primary" id="corr">Medir N pares</button>
+                <label class="small">N = <select id="ncorr"><option>100</option><option selected>1000</option><option>10000</option></select></label>
+            </div>
+            <div id="corr-out" class="small" style="margin-top:6px">Mide muchos pares idénticos con las direcciones <i>a</i> y <i>b</i> elegidas.</div>
+        </section>
+
+        <section class="panel" aria-labelledby="h-chsh" aria-live="polite">
+            <h2 id="h-chsh">3 · Test de Bell (CHSH)</h2>
+            <p class="small" style="margin-top:0">Alice mide en <i>a</i> o <i>a′</i> y Bob en <i>b</i> o <i>b′</i>, en direcciones separadas 45°. Con</p>
+            <div id="chsh-eq" class="eq" style="font-size:14px;min-height:0"></div>
+            <p class="small">cualquier teoría <b>local</b> (valores predeterminados) cumple |S| ≤ 2. La mecánica cuántica llega hasta 2√2 ≈ 2,828 (límite de Tsirelson).</p>
+            <div class="row">
+                <button class="btn primary" id="chsh">Ejecutar test</button>
+                <label class="small">N por par de direcciones = <select id="nchsh"><option>250</option><option selected>2500</option><option>25000</option></select></label>
+            </div>
+            <div id="chsh-out"></div>
+        </section>
     </div>
 
-    <script>
-        // Renderizar las ecuaciones con KaTeX
-        function renderEquation(elementId, equation) {
-            try {
-                katex.render(equation, document.getElementById(elementId), {
-                    throwOnError: false,
-                    displayMode: true
-                });
-            } catch (e) {
-                console.error("Error rendering equation:", e);
-            }
-        }
+    <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-        document.addEventListener('DOMContentLoaded', function() {
-            // Renderizar las ecuaciones iniciales
-            renderEquation('qubit-a-equation', '|\\psi_A\\rangle = |0\\rangle');
-            renderEquation('qubit-b-equation', '|\\psi_B\\rangle = |1\\rangle');
-            renderEquation('global-equation', '|\\Psi\\rangle = \\frac{1}{\\sqrt{2}}(|01\\rangle - |10\\rangle)');
-            
-            // Variables globales
-            let scene, camera, renderer;
-            let sphereA, sphereB;
-            let wireframeA, wireframeB;
-            let axesA, axesB;
-            let stateVectorA, stateVectorB;
-            let statePointA, statePointB;
-            let entanglementConnection;
-            let isInteracting = false;
-            let raycaster = new THREE.Raycaster();
-            let mouse = new THREE.Vector2();
-            let thetaA = 0, phiA = 0;
-            let groupA, groupB;
-            let animationTime = 0;
-            
-            // Estado inicial: |0> para A, |1> para B
-            thetaA = 0; // |0⟩ para A, lo que implica |1⟩ para B en un estado antisimétrico
-            
-            // Inicializar Three.js
-            function init() {
-                // Crear escena
-                scene = new THREE.Scene();
-                scene.background = null; // Transparente para ver el gradiente del fondo
-                
-                // Crear cámara
-                camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-                camera.position.z = 5;
-                
-                // Crear renderer
-                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-                renderer.setClearColor(0x000000, 0); // Fondo transparente
-                renderer.setSize(window.innerWidth, window.innerHeight);
-                document.getElementById('canvas-container').appendChild(renderer.domElement);
-                
-                // Añadir luz ambiental
-                const ambientLight = new THREE.AmbientLight(0x404040);
-                scene.add(ambientLight);
-                
-                // Añadir luz direccional
-                const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-                directionalLight.position.set(0, 1, 1).normalize();
-                scene.add(directionalLight);
-                
-                // Crear esferas de Bloch
-                createBlochSpheres();
-                
-                // Crear visualización de entrelazamiento entre esferas
-                createEntanglementVisualization();
-                
-                // Event listeners
-                window.addEventListener('resize', onWindowResize);
-                renderer.domElement.addEventListener('mousedown', onMouseDown);
-                renderer.domElement.addEventListener('mousemove', onMouseMove);
-                renderer.domElement.addEventListener('mouseup', onMouseUp);
-                
-                // Ocultar pantalla de carga
-                document.getElementById('loading').style.display = 'none';
-                
-                // Configurar vector B para estado inicial (opuesto al A - antisimétrico)
-                updateStateVectors();
-                updateQubitStates();
-                updateIndividualEquations();
-                
-                // Animación
-                animate();
+    const K = window.BlochKit, K3 = K.three(THREE);
+    const { C, mul, conj, add, abs2, scale } = K;
+    const $ = (id) => document.getElementById(id);
+    const reduced = K.prefersReducedMotion();
+    const fmt = (v, d) => { const r = Math.round(v * 10 ** d) / 10 ** d; return (r === 0 ? 0 : r).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }); }; // sin «-0»
+    const tex = (el, t) => katex.render(t, el, { displayMode: true, throwOnError: false });
+    const h = Math.SQRT1_2;
+
+    // ───────── Estados de dos qubits: amplitudes c[2·a + b] de |00⟩, |01⟩, |10⟩, |11⟩
+    const STATES = {
+        'psi-': { c: [0, h, -h, 0], tex: '|\\Psi^-\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|01\\rangle - |10\\rangle\\big)', E: 'E(a,b) = -\\,\\mathbf{a}\\cdot\\mathbf{b} = -\\cos\\gamma' },
+        'psi+': { c: [0, h, h, 0], tex: '|\\Psi^+\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|01\\rangle + |10\\rangle\\big)', E: 'E(a,b) = a_x b_x + a_y b_y - a_z b_z' },
+        'phi+': { c: [h, 0, 0, h], tex: '|\\Phi^+\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|00\\rangle + |11\\rangle\\big)', E: 'E(a,b) = a_x b_x - a_y b_y + a_z b_z' },
+        'phi-': { c: [h, 0, 0, -h], tex: '|\\Phi^-\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|00\\rangle - |11\\rangle\\big)', E: 'E(a,b) = -a_x b_x + a_y b_y + a_z b_z' },
+        'prod': { c: [0, 1, 0, 0], tex: '|\\psi\\rangle = |0\\rangle_A \\otimes |1\\rangle_B = |01\\rangle', E: 'E(a,b) = -a_z\\, b_z' },
+    };
+    const ket = (arr) => arr.map((v) => (typeof v === 'number' ? C(v) : v));
+
+    function rhoA(c) { const r = [[C(0), C(0)], [C(0), C(0)]]; for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) r[i][k] = add(r[i][k], mul(c[2 * i + j], conj(c[2 * k + j]))); return r; }
+    function rhoB(c) { const r = [[C(0), C(0)], [C(0), C(0)]]; for (let j = 0; j < 2; j++) for (let l = 0; l < 2; l++) for (let i = 0; i < 2; i++) r[j][l] = add(r[j][l], mul(c[2 * i + j], conj(c[2 * i + l]))); return r; }
+    const concurrence = (c) => 2 * K.abs(K.sub(mul(c[0], c[3]), mul(c[1], c[2])));
+    // Amplitud ⟨e ⊗ f|Ψ⟩
+    function amp(e, f, c) { let s = C(0); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) s = add(s, mul(mul(conj(e[i]), conj(f[j])), c[2 * i + j])); return s; }
+    // Probabilidades conjuntas P(s, t) con s, t ∈ {+1, −1} para direcciones (θ, φ)
+    function joint(c, da, db) {
+        const A = K.measurementBasis(da.t, da.p), B = K.measurementBasis(db.t, db.p);
+        return { pp: abs2(amp(A[0], B[0], c)), pm: abs2(amp(A[0], B[1], c)), mp: abs2(amp(A[1], B[0], c)), mm: abs2(amp(A[1], B[1], c)) };
+    }
+    const Eof = (P) => P.pp + P.mm - P.pm - P.mp;
+    // Medir un qubit (0 = A, 1 = B) en la dirección d: devuelve el resultado y el estado colapsado
+    function measure(c, which, d) {
+        const basis = K.measurementBasis(d.t, d.p);
+        const parts = basis.map((e) => {
+            const v = [C(0), C(0)]; // estado (sin normalizar) del OTRO qubit
+            for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+                if (which === 0) v[j] = add(v[j], mul(conj(e[i]), c[2 * i + j]));
+                else v[i] = add(v[i], mul(conj(e[j]), c[2 * i + j]));
             }
-            
-            // Crear esferas de Bloch
-            function createBlochSpheres() {
-                // Grupo para la esfera A (izquierda)
-                groupA = new THREE.Group();
-                groupA.position.set(-2, 0.5, 0);
-                scene.add(groupA);
-                
-                // Grupo para la esfera B (derecha)
-                groupB = new THREE.Group();
-                groupB.position.set(2, 0.5, 0);
-                scene.add(groupB);
-                
-                // Crear esfera A
-                const sphereGeometry = new THREE.SphereGeometry(1, 32, 32);
-                const sphereMaterial = new THREE.MeshPhongMaterial({
-                    color: 0x3498db,
-                    transparent: true,
-                    opacity: 0.2
-                });
-                sphereA = new THREE.Mesh(sphereGeometry, sphereMaterial);
-                groupA.add(sphereA);
-                
-                // Wireframe para esfera A
-                const wireframeMaterialA = new THREE.MeshBasicMaterial({
-                    color: 0x6ab7ff,
-                    wireframe: true,
-                    transparent: true,
-                    opacity: 0.3
-                });
-                wireframeA = new THREE.Mesh(sphereGeometry, wireframeMaterialA);
-                groupA.add(wireframeA);
-                
-                // Crear esfera B
-                const sphereMaterialB = new THREE.MeshPhongMaterial({
-                    color: 0xe74c3c,
-                    transparent: true,
-                    opacity: 0.2
-                });
-                sphereB = new THREE.Mesh(sphereGeometry, sphereMaterialB);
-                groupB.add(sphereB);
-                
-                // Wireframe para esfera B
-                const wireframeMaterialB = new THREE.MeshBasicMaterial({
-                    color: 0xff6b6b,
-                    wireframe: true,
-                    transparent: true,
-                    opacity: 0.3
-                });
-                wireframeB = new THREE.Mesh(sphereGeometry, wireframeMaterialB);
-                groupB.add(wireframeB);
-                
-                // Crear ejes y ecuador para ambas esferas
-                createAxes(groupA, 0x3498db);
-                createAxes(groupB, 0xe74c3c);
-                
-                // Crear vectores de estado para ambos qubits
-                createStateVectors(groupA, groupB);
-            }
-            
-            // Crear visualización de entrelazamiento entre esferas
-            function createEntanglementVisualization() {
-                // Grupo central para la visualización de entrelazamiento
-                const entanglementGroup = new THREE.Group();
-                scene.add(entanglementGroup);
-                
-                // 1. Crear línea central discontinua con partículas que fluyen
-                const particleGeometry = new THREE.SphereGeometry(0.03, 8, 8);
-                const particleMaterial = new THREE.MeshBasicMaterial({
-                    color: 0xffffff,
-                    transparent: true,
-                    opacity: 0.8
-                });
-                
-                // Crear partículas que viajarán entre las esferas
-                const numberOfParticles = 6;
-                const particles = [];
-                
-                for (let i = 0; i < numberOfParticles; i++) {
-                    const particle = new THREE.Mesh(particleGeometry, particleMaterial.clone());
-                    particle.material.color = new THREE.Color(
-                        i % 2 === 0 ? 0x3498db : 0xe74c3c
-                    );
-                    
-                    // Posición inicial aleatoria entre las esferas
-                    particle.position.x = (Math.random() * 4) - 2; // Entre -2 y 2
-                    particle.position.y = (Math.random() * 0.6) - 0.3; // Pequeña variación en Y
-                    particle.position.z = (Math.random() * 0.6) - 0.3; // Pequeña variación en Z
-                    
-                    // Velocidad de movimiento (dirección aleatoria inicial)
-                    particle.velocity = Math.random() > 0.5 ? 0.03 : -0.03;
-                    
-                    entanglementGroup.add(particle);
-                    particles.push(particle);
-                }
-                
-                // 2. Líneas dobles que conectan las esferas
-                const lineMaterial = new THREE.LineDashedMaterial({
-                    color: 0xffffff,
-                    dashSize: 0.1,
-                    gapSize: 0.1,
-                    opacity: 0.5,
-                    transparent: true
-                });
-                
-                // Crear líneas discontinuas que conectan las esferas
-                const points = [];
-                points.push(new THREE.Vector3(-2, 0, 0));  // Posición esfera A
-                points.push(new THREE.Vector3(2, 0, 0));   // Posición esfera B
-                
-                const lineGeometry = new THREE.BufferGeometry().setFromPoints(points);
-                const line = new THREE.Line(lineGeometry, lineMaterial);
-                line.computeLineDistances(); // Necesario para líneas discontinuas
-                entanglementGroup.add(line);
-                
-                // 3. Flecha bidireccional para indicar correlación
-                const arrowGeometry = new THREE.ConeGeometry(0.1, 0.2, 8);
-                const arrowMaterialA = new THREE.MeshBasicMaterial({ color: 0x3498db });
-                const arrowMaterialB = new THREE.MeshBasicMaterial({ color: 0xe74c3c });
-                
-                // Flecha de A a B
-                const arrowA = new THREE.Mesh(arrowGeometry, arrowMaterialA);
-                arrowA.position.set(1, 0, 0);
-                arrowA.rotation.z = -Math.PI / 2;
-                entanglementGroup.add(arrowA);
-                
-                // Flecha de B a A
-                const arrowB = new THREE.Mesh(arrowGeometry, arrowMaterialB);
-                arrowB.position.set(-1, 0, 0);
-                arrowB.rotation.z = Math.PI / 2;
-                entanglementGroup.add(arrowB);
-                
-                // 4. Anillos de conexión que crecen y se contraen
-                const ringGeometry = new THREE.RingGeometry(0.15, 0.2, 32);
-                const ringMaterial = new THREE.MeshBasicMaterial({
-                    color: 0xffffff,
-                    side: THREE.DoubleSide,
-                    transparent: true,
-                    opacity: 0.5
-                });
-                
-                const rings = [];
-                const numberOfRings = 3;
-                
-                for (let i = 0; i < numberOfRings; i++) {
-                    const ring = new THREE.Mesh(ringGeometry, ringMaterial.clone());
-                    ring.material.opacity = 0.3;
-                    ring.rotation.y = Math.PI / 2;
-                    ring.scale.set(0.5, 0.5, 0.5);
-                    ring.position.x = (i - 1) * 2; // Distribuidas entre las esferas
-                    
-                    // Estado inicial diferente para cada anillo
-                    ring.scaleState = i / numberOfRings;
-                    
-                    entanglementGroup.add(ring);
-                    rings.push(ring);
-                }
-                
-                // Guardar referencias para animación
-                entanglementConnection = {
-                    particles: particles,
-                    rings: rings
-                };
-            }
-            
-            // Crear ejes y ecuador para una esfera
-            function createAxes(group, color) {
-                // Grupo para los ejes
-                const axesGroup = new THREE.Group();
-                group.add(axesGroup);
-                
-                // Material para los ejes
-                const axisMaterial = new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.6, transparent: true });
-                
-                // Eje X (rojo)
-                const xAxisGeometry = new THREE.BufferGeometry().setFromPoints([
-                    new THREE.Vector3(-1, 0, 0),
-                    new THREE.Vector3(1, 0, 0)
-                ]);
-                const xAxis = new THREE.Line(xAxisGeometry, new THREE.LineBasicMaterial({ color: 0xff0000 }));
-                axesGroup.add(xAxis);
-                
-                // Eje Y (verde)
-                const yAxisGeometry = new THREE.BufferGeometry().setFromPoints([
-                    new THREE.Vector3(0, -1.2, 0),
-                    new THREE.Vector3(0, 1.2, 0)
-                ]);
-                const yAxis = new THREE.Line(yAxisGeometry, new THREE.LineBasicMaterial({ color: 0x00ff00 }));
-                axesGroup.add(yAxis);
-                
-                // Eje Z eliminado
-                
-                // Ecuador
-                const equatorPoints = [];
-                for (let i = 0; i <= 64; i++) {
-                    const angle = (i / 64) * Math.PI * 2;
-                    equatorPoints.push(new THREE.Vector3(
-                        Math.cos(angle),
-                        0,
-                        Math.sin(angle)
-                    ));
-                }
-                const equatorGeometry = new THREE.BufferGeometry().setFromPoints(equatorPoints);
-                const equator = new THREE.Line(equatorGeometry, axisMaterial);
-                axesGroup.add(equator);
-                
-                // Etiquetas para estados |0⟩ y |1⟩
-                createStateLabel(group, new THREE.Vector3(0, 1.2, 0), "|0⟩", color);
-                createStateLabel(group, new THREE.Vector3(0, -1.2, 0), "|1⟩", color);
-                
-                return axesGroup;
-            }
-            
-            // Crear etiqueta de estado
-            function createStateLabel(group, position, text, color) {
-                const canvas = document.createElement('canvas');
-                const context = canvas.getContext('2d');
-                canvas.width = 128;
-                canvas.height = 64;
-                
-                context.fillStyle = 'rgba(0,0,0,0)';
-                context.fillRect(0, 0, canvas.width, canvas.height);
-                
-                context.font = 'Bold 40px Arial';
-                context.textAlign = 'center';
-                context.textBaseline = 'middle';
-                context.fillStyle = '#ffffff';
-                context.shadowColor = color;
-                context.shadowBlur = 15;
-                context.fillText(text, canvas.width / 2, canvas.height / 2);
-                
-                const texture = new THREE.CanvasTexture(canvas);
-                const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
-                const sprite = new THREE.Sprite(material);
-                sprite.position.copy(position);
-                sprite.scale.set(0.5, 0.25, 1);
-                group.add(sprite);
-                
-                return sprite;
-            }
-            
-            // Crear vectores de estado
-            function createStateVectors(groupA, groupB) {
-                // Vector de estado A
-                const stateVectorGeometryA = new THREE.BufferGeometry().setFromPoints([
-                    new THREE.Vector3(0, 0, 0),
-                    new THREE.Vector3(0, 1, 0) // Estado inicial |0⟩
-                ]);
-                const stateVectorMaterialA = new THREE.LineBasicMaterial({ color: 0x3498db, linewidth: 3 });
-                stateVectorA = new THREE.Line(stateVectorGeometryA, stateVectorMaterialA);
-                groupA.add(stateVectorA);
-                
-                // Punto en la punta del vector A
-                statePointA = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.05, 16, 16),
-                    new THREE.MeshPhongMaterial({
-                        color: 0x3498db,
-                        emissive: 0x3498db,
-                        emissiveIntensity: 0.5
-                    })
-                );
-                statePointA.position.set(0, 1, 0);
-                groupA.add(statePointA);
-                
-                // Vector de estado B - para estado antisimétrico, empieza en |1⟩ (opuesto a A)
-                const stateVectorGeometryB = new THREE.BufferGeometry().setFromPoints([
-                    new THREE.Vector3(0, 0, 0),
-                    new THREE.Vector3(0, -1, 0) // Estado inicial |1⟩
-                ]);
-                const stateVectorMaterialB = new THREE.LineBasicMaterial({ color: 0xe74c3c, linewidth: 3 });
-                stateVectorB = new THREE.Line(stateVectorGeometryB, stateVectorMaterialB);
-                groupB.add(stateVectorB);
-                
-                // Punto en la punta del vector B
-                statePointB = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.05, 16, 16),
-                    new THREE.MeshPhongMaterial({
-                        color: 0xe74c3c,
-                        emissive: 0xe74c3c,
-                        emissiveIntensity: 0.5
-                    })
-                );
-                statePointB.position.set(0, -1, 0);
-                groupB.add(statePointB);
-            }
-            
-            // Evento de clic
-            function onMouseDown(event) {
-                const rect = renderer.domElement.getBoundingClientRect();
-                mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-                mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-                
-                // Raycast para detectar intersección con la esfera A
-                raycaster.setFromCamera(mouse, camera);
-                
-                // Comprobar si el rayo intersecta con la esfera A
-                const intersects = raycaster.intersectObject(sphereA);
-                
-                if (intersects.length > 0) {
-                    isInteracting = true;
-                    updateStateFromIntersection(intersects[0].point);
-                }
-            }
-            
-            // Evento de movimiento del ratón
-            function onMouseMove(event) {
-                if (!isInteracting) return;
-                
-                const rect = renderer.domElement.getBoundingClientRect();
-                mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-                mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-                
-                // Raycast para detectar intersección con la esfera A
-                raycaster.setFromCamera(mouse, camera);
-                
-                // Comprobar si el rayo intersecta con la esfera A
-                const intersects = raycaster.intersectObject(sphereA);
-                
-                if (intersects.length > 0) {
-                    updateStateFromIntersection(intersects[0].point);
-                }
-            }
-            
-            // Actualizar estado basado en la intersección del rayo con la esfera
-            function updateStateFromIntersection(point) {
-                // Convertir el punto de intersección global a local respecto al grupo A
-                const localPoint = point.clone().sub(groupA.position);
-                
-                // Normalizar el vector (asegurarse de que está en la superficie de la esfera)
-                localPoint.normalize();
-                
-                // Calcular theta y phi a partir del punto normalizado
-                thetaA = Math.acos(localPoint.y);
-                phiA = Math.atan2(localPoint.z, localPoint.x);
-                
-                // Actualizar vectores de estado
-                updateStateVectors();
-                updateQubitStates();
-                updateIndividualEquations();
-            }
-            
-            // Finalizar interacción
-            function onMouseUp() {
-                isInteracting = false;
-            }
-            
-            // Actualizar vectores de estado
-            function updateStateVectors() {
-                // Qubit A - Actualizar según los ángulos
-                const xA = Math.sin(thetaA) * Math.cos(phiA);
-                const zA = Math.sin(thetaA) * Math.sin(phiA);
-                const yA = Math.cos(thetaA);
-                
-                // Actualizar vector A
-                stateVectorA.geometry.dispose();
-                stateVectorA.geometry = new THREE.BufferGeometry().setFromPoints([
-                    new THREE.Vector3(0, 0, 0),
-                    new THREE.Vector3(xA, yA, zA)
-                ]);
-                statePointA.position.set(xA, yA, zA);
-                
-                // Qubit B - Correlación antisimétrica (estado opuesto)
-                // Para el estado antisimétrico, aplicamos una rotación de π alrededor del eje Y
-                // Esto invierte el estado: |0⟩ ⟷ |1⟩
-                const xB = Math.sin(Math.PI - thetaA) * Math.cos(phiA + Math.PI);
-                const zB = Math.sin(Math.PI - thetaA) * Math.sin(phiA + Math.PI);
-                const yB = Math.cos(Math.PI - thetaA);
-                
-                // Actualizar vector B
-                stateVectorB.geometry.dispose();
-                stateVectorB.geometry = new THREE.BufferGeometry().setFromPoints([
-                    new THREE.Vector3(0, 0, 0),
-                    new THREE.Vector3(xB, yB, zB)
-                ]);
-                statePointB.position.set(xB, yB, zB);
-            }
-            
-            // Actualizar ecuaciones individuales para cada qubit
-            function updateIndividualEquations() {
-                // Formato para coeficientes
-                function formatCoef(value) {
-                    if (Math.abs(value) < 0.01) return "0";
-                    if (Math.abs(value - 1) < 0.01) return "1";
-                    if (Math.abs(value + 1) < 0.01) return "-1";
-                    return value.toFixed(2);
-                }
-                
-                // Formato para fase en términos de π
-                function formatPhase(phase) {
-                    // Normalizar fase a 0-2π
-                    while (phase < 0) phase += 2 * Math.PI;
-                    while (phase > 2 * Math.PI) phase -= 2 * Math.PI;
-                    
-                    const piRatio = phase / Math.PI;
-                    
-                    // Casos comunes
-                    if (Math.abs(piRatio) < 0.05) return "0";
-                    if (Math.abs(piRatio - 0.5) < 0.05) return "\\frac{\\pi}{2}";
-                    if (Math.abs(piRatio - 1) < 0.05) return "\\pi";
-                    if (Math.abs(piRatio - 1.5) < 0.05) return "\\frac{3\\pi}{2}";
-                    if (Math.abs(piRatio - 2) < 0.05) return "2\\pi";
-                    
-                    // Aproximar a fracciones comunes de π
-                    for (let d = 1; d <= 12; d++) {
-                        for (let n = 1; n < d; n++) {
-                            if (Math.abs(piRatio - n/d) < 0.05) {
-                                return "\\frac{" + n + "\\pi}{" + d + "}";
-                            }
-                        }
-                    }
-                    
-                    // Valor decimal como último recurso
-                    return phase.toFixed(2);
-                }
-                
-                // Calcular coeficientes para el qubit A
-                const cosA = Math.cos(thetaA/2);
-                const sinA = Math.sin(thetaA/2);
-                const phaseA = phiA;
-                
-                // Ecuación para qubit A
-                let equationA = "|\\psi_A\\rangle = ";
-                
-                if (Math.abs(cosA) > 0.01) {
-                    equationA += formatCoef(cosA) + "|0\\rangle";
-                }
-                
-                if (Math.abs(sinA) > 0.01) {
-                    if (Math.abs(cosA) > 0.01) {
-                        equationA += " + ";
-                    }
-                    
-                    if (Math.abs(phaseA) < 0.01) {
-                        equationA += formatCoef(sinA) + "|1\\rangle";
-                    } else {
-                        equationA += formatCoef(sinA) + "e^{i" + formatPhase(phaseA) + "}|1\\rangle";
-                    }
-                }
-                
-                // Para el estado antisimétrico: Qubit B está en estado opuesto
-                // Si A es α|0⟩ + β|1⟩, entonces B es β|0⟩ - α|1⟩
-                // Estas son las probabilidades invertidas para un estado antisimétrico
-                
-                // Calculamos los coeficientes para el qubit B
-                const cosB = Math.sin(thetaA/2); // Invertido respecto a A
-                const sinB = Math.cos(thetaA/2); // Invertido respecto a A
-                const phaseB = phiA + Math.PI;   // Añadimos fase de π para el término negativo
-                
-                let equationB = "|\\psi_B\\rangle = ";
-                
-                if (Math.abs(cosB) > 0.01) {
-                    equationB += formatCoef(cosB) + "|0\\rangle";
-                }
-                
-                if (Math.abs(sinB) > 0.01) {
-                    if (Math.abs(cosB) > 0.01) {
-                        equationB += " + ";
-                    }
-                    
-                    // Para el estado antisimétrico hay un signo negativo
-                    if (Math.abs(phaseB % (2*Math.PI) - Math.PI) < 0.01) {
-                        equationB += "-" + formatCoef(sinB) + "|1\\rangle";
-                    } else {
-                        equationB += formatCoef(sinB) + "e^{i" + formatPhase(phaseB) + "}|1\\rangle";
-                    }
-                }
-                
-                // Actualizar las ecuaciones en la UI
-                renderEquation('qubit-a-equation', equationA);
-                renderEquation('qubit-b-equation', equationB);
-            }
-            
-            // Actualizar visualización del estado de los qubits
-            function updateQubitStates() {
-                // Para el qubit A, las probabilidades son directas
-                const probZeroA = Math.pow(Math.cos(thetaA/2), 2);
-                const probOneA = Math.pow(Math.sin(thetaA/2), 2);
-                
-                document.getElementById('qubit-a-state').innerHTML = 
-                    `Prob(|0⟩): ${(probZeroA * 100).toFixed(1)}%<br>` +
-                    `Prob(|1⟩): ${(probOneA * 100).toFixed(1)}%`;
-                
-                // Para el qubit B, las probabilidades están invertidas en el estado antisimétrico
-                document.getElementById('qubit-b-state').innerHTML = 
-                    `Prob(|0⟩): ${(probOneA * 100).toFixed(1)}%<br>` +
-                    `Prob(|1⟩): ${(probZeroA * 100).toFixed(1)}%`;
-            }
-            
-            // Animar entrelazamiento
-            function animateEntanglement() {
-                animationTime += 0.01;
-                
-                if (entanglementConnection) {
-                    // Animar partículas
-                    entanglementConnection.particles.forEach(particle => {
-                        // Mover partícula en el eje X
-                        particle.position.x += particle.velocity;
-                        
-                        // Si la partícula sale del rango, reiniciarla desde el otro extremo
-                        if (particle.position.x > 2) {
-                            particle.position.x = -2;
-                        } else if (particle.position.x < -2) {
-                            particle.position.x = 2;
-                        }
-                        
-                        // Añadir movimiento ondulatorio
-                        const waveOffset = 0.05 * Math.sin(animationTime * 3 + particle.position.x);
-                        particle.position.y = waveOffset;
-                        
-                        // Pulsar la opacidad
-                        particle.material.opacity = 0.5 + 0.5 * Math.sin(animationTime * 2 + particle.position.x);
-                        
-                        // Escalar de forma pulsante
-                        const scaleVal = 1 + 0.2 * Math.sin(animationTime * 3 + particle.position.x * 2);
-                        particle.scale.set(scaleVal, scaleVal, scaleVal);
-                    });
-                    
-                    // Animar anillos
-                    entanglementConnection.rings.forEach((ring, index) => {
-                        ring.scaleState += 0.005;
-                        if (ring.scaleState > 1) {
-                            ring.scaleState = 0;
-                        }
-                        
-                        // Escala que crece y luego desaparece
-                        let scale = 0;
-                        const phase = ring.scaleState;
-                        
-                        if (phase < 0.5) {
-                            // Crecimiento
-                            scale = phase * 2; // 0 -> 1
-                            ring.material.opacity = 0.5;
-                        } else {
-                            // Desaparición
-                            scale = 1 - ((phase - 0.5) * 2); // 1 -> 0
-                            ring.material.opacity = 0.5 * scale; // Desvanecer
-                        }
-                        
-                        ring.scale.set(scale * 3, scale * 3, scale * 3);
-                    });
-                }
-            }
-            
-            // Manejar cambio de tamaño de ventana
-            function onWindowResize() {
-                camera.aspect = window.innerWidth / window.innerHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(window.innerWidth, window.innerHeight);
-            }
-            
-            // Bucle de animación
-            function animate() {
-                requestAnimationFrame(animate);
-                
-                // Animación automática de vectores si no hay interacción
-                if (!isInteracting) {
-                    animationTime += 0.008;
-                    thetaA = Math.PI * 0.5 + Math.sin(animationTime) * Math.PI * 0.4;
-                    phiA = animationTime * 0.5;
-                    updateStateVectors();
-                    updateQubitStates();
-                    updateIndividualEquations();
-                }
-                
-                animateEntanglement();
-                renderer.render(scene, camera);
-            }
-            
-            // Iniciar la simulación
-            setTimeout(init, 500);
+            return { e, v, p: abs2(v[0]) + abs2(v[1]) };
         });
+        const k = Math.random() < parts[0].p ? 0 : 1;
+        const { e, v, p } = parts[k];
+        const vn = v.map((z) => scale(z, 1 / Math.sqrt(p)));
+        const out = [];
+        for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) out[2 * i + j] = which === 0 ? mul(e[i], vn[j]) : mul(vn[i], e[j]);
+        return { outcome: k === 0 ? +1 : -1, prob: p, c: out, other: vn };
+    }
+    const dirVec = (d) => [Math.sin(d.t) * Math.cos(d.p), Math.sin(d.t) * Math.sin(d.p), Math.cos(d.t)];
+
+    // ───────── Escena 3D
+    const host = $('scene');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    host.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    const HOME = new THREE.Vector3(0, 1.1, 6.1);
+    camera.position.copy(HOME);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 4; controls.maxDistance = 14;
+    controls.target.set(0, 0.05, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.6));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(3, 4, 5); scene.add(dl);
+
+    const SEP = 1.75;
+    const sA = K3.createBlochSphere({ tint: 0x4dabf7, vectorColor: 0x74c0fc, labelScale: 1.15 });
+    const sB = K3.createBlochSphere({ tint: 0xff6b6b, vectorColor: 0xff8787, labelScale: 1.15 });
+    sA.group.position.x = -SEP; sB.group.position.x = SEP;
+    // Giro de vista (no cambia la física): x hacia el observador e inclinado, como en los libros
+    sA.group.rotation.y = sB.group.rotation.y = -0.5;
+    scene.add(sA.group, sB.group);
+    const title = (t, x, col) => { const s = K3.makeLabel(t, { color: col, size: 0.24, weight: 700 }); s.position.set(x, -1.62, 0); scene.add(s); };
+    title('A · Alice', -SEP, '#74c0fc'); title('B · Bob', SEP, '#ff8787');
+
+    // Correlación: arco estático (no viaja nada entre las esferas)
+    {
+        const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-SEP + 1.05, -0.2, -0.3), new THREE.Vector3(0, -1.05, -0.3), new THREE.Vector3(SEP - 1.05, -0.2, -0.3));
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(60)),
+            new THREE.LineDashedMaterial({ color: 0xd0bfff, transparent: true, opacity: 0.55, dashSize: 0.08, gapSize: 0.06 }));
+        line.computeLineDistances();
+        scene.add(line);
+        const lbl = K3.makeLabel('correlación · no es una señal', { color: '#d0bfff', size: 0.15 });
+        lbl.position.set(0, -0.95, -0.3); scene.add(lbl);
+    }
+
+    function resize() {
+        const w = host.clientWidth, hh = host.clientHeight;
+        if (!w || !hh) return;
+        renderer.setSize(w, hh, false);
+        renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = hh + 'px';
+        camera.aspect = w / hh;
+        // Alejar la cámara si la ventana es estrecha para que quepan las dos esferas
+        const need = 5.4 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+        const dist = Math.max(6.1, need * 1.05);
+        HOME.setLength(dist);
+        camera.position.copy(HOME);
+        camera.updateProjectionMatrix();
+    }
+    new ResizeObserver(resize).observe(host);
+
+    // ───────── Estado de la simulación
+    let key = 'psi-';
+    let c = ket(STATES[key].c);
+    const dA = { t: 0, p: 0 }, dB = { t: 0, p: 0 };
+    let mA = null, mB = null;   // resultados de la medida del par actual
+    let grow = null;            // animación del vector local al colapsar
+
+    function locText(r, d, who) {
+        const len = Math.hypot(...r);
+        const n = dirVec(d);
+        const pPlus = (1 + (r[0] * n[0] + r[1] * n[1] + r[2] * n[2])) / 2;
+        if (len < 1e-6) return `|r| = 0 → <b>estado mezcla</b>. P(+${who}) = ${fmt(pPlus * 100, 1)} % en cualquier dirección.`;
+        return `|r| = ${fmt(len, 3)} · r = (${r.map((v) => fmt(v, 2)).join('; ')})<br>P(+${who}) = ${fmt(pPlus * 100, 1)} %`;
+    }
+
+    function update(animate = false) {
+        const rA = K.blochFromRho(rhoA(c)), rB = K.blochFromRho(rhoB(c));
+        if (animate && !reduced) {
+            const a0 = sA.getVector(), b0 = sB.getVector(), t0 = performance.now();
+            grow = (now) => {
+                const t = Math.min(1, (now - t0) / 550), e = 1 - Math.pow(1 - t, 3);
+                sA.setVector(a0.map((v, i) => v + (rA[i] - v) * e));
+                sB.setVector(b0.map((v, i) => v + (rB[i] - v) * e));
+                if (t >= 1) grow = null;
+            };
+        } else { sA.setVector(rA); sB.setVector(rB); }
+        sA.setMeasureAxis(dirVec(dA), 0xf783ac);
+        sB.setMeasureAxis(dirVec(dB), 0xffa94d);
+        $('locA').innerHTML = locText(rA, dA, 'a');
+        $('locB').innerHTML = locText(rB, dB, 'b');
+        const cc = concurrence(c);
+        $('conc').innerHTML = `Concurrencia (medida del entrelazamiento): <b>${fmt(cc, 3)}</b> — ${cc > 0.999 ? 'máximamente entrelazado' : cc < 1e-6 ? 'sin entrelazamiento (estado producto)' : 'parcialmente entrelazado'}.`;
+        $('measA').disabled = mA !== null; $('measB').disabled = mB !== null;
+    }
+
+    function renderEq() {
+        tex($('eq'), STATES[key].tex);
+        $('eq2').innerHTML = '';
+        tex($('chsh-eq'), 'S = E(a,b) - E(a,b\') + E(a\',b) + E(a\',b\')');
+    }
+
+    function newPair() {
+        key = $('state').value;
+        c = ket(STATES[key].c);
+        mA = mB = null;
+        renderEq();
+        $('pair-out').className = 'result';
+        $('pair-out').innerHTML = key === 'prod'
+            ? 'Estado producto: cada qubit tiene su propio estado (A = |0⟩, B = |1⟩). Medir uno no cambia nada del otro.'
+            : 'Par recién preparado. Ninguno de los dos qubits tiene todavía un valor definido.';
+        update(true);
+    }
+
+    function doMeasure(which) {
+        const d = which === 0 ? dA : dB;
+        const res = measure(c, which, d);
+        c = res.c;
+        const name = which === 0 ? 'A' : 'B', axis = which === 0 ? 'a' : 'b';
+        if (which === 0) mA = res.outcome; else mB = res.outcome;
+        const otherName = which === 0 ? 'B' : 'A';
+        const rOther = K.blochFromState(res.other);
+        const ang = K.anglesFromBloch(rOther);
+        const sign = res.outcome > 0 ? '+' : '−';
+        let msg = `<b>${name} = ${sign}1</b> a lo largo de <i>${axis}</i> (probabilidad ${fmt(res.prob * 100, 1)} %). `;
+        if (mA !== null && mB !== null) {
+            msg += `<br>Resultado del par: A = ${mA > 0 ? '+' : '−'}1, B = ${mB > 0 ? '+' : '−'}1 → producto ${mA * mB > 0 ? '+1' : '−1'}.`;
+        } else {
+            msg += `<br>${otherName} queda <b>al instante</b> en un estado definido: θ = ${fmt(ang.theta * 180 / Math.PI, 1)}°, φ = ${fmt(ang.phi * 180 / Math.PI, 1)}°` +
+                (key === 'psi-' ? ` (justo la dirección opuesta, ${sign === '+' ? '−' : '+'}<i>${axis}</i>).` : '.') +
+                ` Pero ${otherName} no lo sabe: sin la llamada de ${name}, sus resultados siguen pareciendo 50/50.`;
+        }
+        $('pair-out').className = 'result good';
+        $('pair-out').innerHTML = msg;
+        // Ecuación del estado colapsado (producto de dos estados de un qubit)
+        if (mA !== null && mB === null) tex($('eq2'), `\\Rightarrow\\; |{${sign}}\\mathbf{a}\\rangle_A \\otimes |\\chi\\rangle_B,\\quad ${K.stateTeX(res.other, '\\chi')}`);
+        else if (mB !== null && mA === null) tex($('eq2'), `\\Rightarrow\\; |\\chi\\rangle_A \\otimes |{${sign}}\\mathbf{b}\\rangle_B,\\quad ${K.stateTeX(res.other, '\\chi')}`);
+        else tex($('eq2'), `\\Rightarrow\\; |{${mA > 0 ? '+' : '-'}}\\mathbf{a}\\rangle_A \\otimes |{${mB > 0 ? '+' : '-'}}\\mathbf{b}\\rangle_B`);
+        update(true);
+    }
+
+    // ───────── Correlaciones con N pares
+    function sample(P, N) {
+        const n = { pp: 0, pm: 0, mp: 0, mm: 0 };
+        const c1 = P.pp, c2 = c1 + P.pm, c3 = c2 + P.mp;
+        for (let i = 0; i < N; i++) { const u = Math.random(); if (u < c1) n.pp++; else if (u < c2) n.pm++; else if (u < c3) n.mp++; else n.mm++; }
+        return n;
+    }
+    function correlations() {
+        const N = +$('ncorr').value;
+        const c0 = ket(STATES[key].c); // siempre pares recién preparados
+        const P = joint(c0, dA, dB), n = sample(P, N);
+        const Eth = Eof(P), Eex = (n.pp + n.mm - n.pm - n.mp) / N, se = Math.sqrt(Math.max(0, 1 - Eth * Eth) / N);
+        const a = dirVec(dA), b = dirVec(dB);
+        const gamma = Math.acos(K.clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1)) * 180 / Math.PI;
+        const row = (lbl, k) => `<tr><td>${lbl}</td><td>${n[k].toLocaleString('es-ES')}</td><td>${fmt(n[k] / N * 100, 1)} %</td><td>${fmt(P[k] * 100, 1)} %</td></tr>`;
+        const pBplus = (n.pp + n.mp) / N;
+        $('corr-out').innerHTML = `
+            <table class="counts"><thead><tr><th>A, B</th><th>pares</th><th>medido</th><th>teoría</th></tr></thead><tbody>
+            ${row('+ , +', 'pp')}${row('+ , −', 'pm')}${row('− , +', 'mp')}${row('− , −', 'mm')}</tbody></table>
+            <p>Ángulo entre <i>a</i> y <i>b</i>: γ = ${fmt(gamma, 1)}°.<br>
+            Correlación E = ⟨AB⟩: medida <b>${fmt(Eex, 3)}</b> ± ${fmt(se, 3)} · teórica <b>${fmt(Eth, 3)}</b></p>
+            <div class="eq" style="font-size:13px;min-height:0" id="Eformula"></div>
+            <p>Marginal de B: P(B = +) = <b>${fmt(pBplus * 100, 1)} %</b>. No depende de lo que elija Alice: <b>no hay comunicación</b>.</p>`;
+        tex($('Eformula'), STATES[key].E);
+    }
+
+    // ───────── Test CHSH
+    function chsh() {
+        const N = +$('nchsh').value;
+        const c0 = ket(STATES[key].c);
+        const d = (alpha) => alpha >= 0 ? { t: alpha, p: 0 } : { t: -alpha, p: Math.PI }; // dirección en el plano xz
+        const R = Math.PI / 180;
+        const a = d(0), a2 = d(90 * R);
+        // Elegir la orientación de b, b′ que maximiza |S| para este estado
+        const sets = [[d(45 * R), d(135 * R)], [d(-45 * R), d(-135 * R)]];
+        const Sth = (b, b2) => Eof(joint(c0, a, b)) - Eof(joint(c0, a, b2)) + Eof(joint(c0, a2, b)) + Eof(joint(c0, a2, b2));
+        const [b, b2] = Math.abs(Sth(...sets[0])) >= Math.abs(Sth(...sets[1])) ? sets[0] : sets[1];
+        const combos = [['a', 'b', a, b, +1], ['a', "b′", a, b2, -1], ["a′", 'b', a2, b, +1], ["a′", "b′", a2, b2, +1]];
+        let S = 0, St = 0, varS = 0;
+        const rows = combos.map(([la, lb, da, db, sg]) => {
+            const P = joint(c0, da, db), n = sample(P, N);
+            const E = (n.pp + n.mm - n.pm - n.mp) / N, Et = Eof(P);
+            S += sg * E; St += sg * Et; varS += (1 - Et * Et) / N;
+            return `<tr><td>E(${la}, ${lb})</td><td>${fmt(E, 3)}</td><td>${fmt(Et, 3)}</td></tr>`;
+        }).join('');
+        const absS = Math.abs(S), se = Math.sqrt(varS), sig = (absS - 2) / (se || 1);
+        const pct = (v) => Math.min(100, v / 3 * 100);
+        const deg = (x) => `${fmt((x.p ? -1 : 1) * x.t / R, 0)}°`;
+        $('chsh-out').innerHTML = `
+            <table class="counts"><thead><tr><th></th><th>medida</th><th>teoría</th></tr></thead><tbody>${rows}</tbody></table>
+            <p class="small">Ángulos desde z en el plano xz: a = 0°, a′ = 90°, b = ${deg(b)}, b′ = ${deg(b2)} · ${N.toLocaleString('es-ES')} pares por combinación.</p>
+            <div class="chsh-bar" role="img" aria-label="Valor de S frente a los límites 2 y 2√2">
+                <i style="width:${pct(absS)}%"></i>
+                <span class="m" style="left:${pct(2)}%"><span>2 (clásico)</span></span>
+                <span class="m" style="left:${pct(2 * Math.SQRT2)}%"><span>2√2</span></span>
+            </div>
+            <div class="result ${absS > 2 + 3 * se ? 'good' : 'bad'}">|S| = <b>${fmt(absS, 3)}</b> ± ${fmt(se, 3)} (teórico ${fmt(Math.abs(St), 3)}).
+            ${absS > 2 + 3 * se ? `<br><b>Viola la desigualdad de Bell</b> por ${fmt(sig, 1)} errores típicos: ninguna explicación con valores predeterminados y locales puede reproducir este resultado.`
+              : (Math.abs(St) <= 2 + 1e-9 ? '<br>Este estado no está entrelazado: cumple |S| ≤ 2, como una teoría clásica.' : '<br>Con tan pocos pares la violación no es significativa; aumenta N.')}</div>`;
+    }
+
+    // ───────── Controles
+    function bindDir(prefix, d) {
+        const t = $('t' + prefix), p = $('p' + prefix);
+        const sync = () => { d.t = +t.value * Math.PI / 180; d.p = +p.value * Math.PI / 180; $('t' + prefix + '-o').textContent = t.value + '°'; $('p' + prefix + '-o').textContent = p.value + '°'; };
+        const onInput = () => { sync(); update(); };
+        t.addEventListener('input', onInput); p.addEventListener('input', onInput);
+        return { set(tt, pp) { t.value = tt; p.value = pp; sync(); update(); } };
+    }
+    const ctlA = bindDir('a', dA), ctlB = bindDir('b', dB);
+    document.querySelectorAll('[data-dir]').forEach((btn) => btn.addEventListener('click', () => {
+        const [who, w] = btn.dataset.dir.split(':');
+        const ctl = who === 'A' ? ctlA : ctlB;
+        if (w === 'z') ctl.set(0, 0); else if (w === 'x') ctl.set(90, 0); else if (w === 'y') ctl.set(90, 90);
+        else if (w === 'a') ctl.set($('ta').value, $('pa').value);
+    }));
+    $('state').addEventListener('change', () => { newPair(); $('corr-out').innerHTML = 'Mide muchos pares idénticos con las direcciones <i>a</i> y <i>b</i> elegidas.'; $('chsh-out').innerHTML = ''; });
+    $('reset').addEventListener('click', newPair);
+    $('measA').addEventListener('click', () => doMeasure(0));
+    $('measB').addEventListener('click', () => doMeasure(1));
+    $('corr').addEventListener('click', correlations);
+    $('chsh').addEventListener('click', chsh);
+
+    // Clic sobre una esfera (sin arrastrar) → dirección de medida de ese qubit
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    let down = null;
+    renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+        if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        for (const [s, ctl] of [[sA, ctlA], [sB, ctlB]]) {
+            const hit = ray.intersectObject(s.mesh)[0];
+            if (!hit) continue;
+            const r = K3.fromThree(s.group.worldToLocal(hit.point.clone()).normalize());
+            const a = K.anglesFromBloch(r);
+            ctl.set(Math.round(a.theta * 180 / Math.PI), Math.round(a.phi * 180 / Math.PI) % 360);
+            break;
+        }
+    });
+
+    // ───────── Bucle
+    renderer.setAnimationLoop((now) => {
+        if (grow) grow(now);
+        // Pulso suave del centro cuando el estado local es mezcla
+        if (!reduced) { const k = 1 + 0.18 * Math.sin(now / 380); sA.center.scale.setScalar(k); sB.center.scale.setScalar(k); }
+        controls.update();
+        renderer.render(scene, camera);
+    });
+    resize();
+    newPair();
     </script>
-<script src="../../shared/nav.js" data-pos="top-left"></script>
+    <script src="../../shared/nav.js" data-pos="top-left"></script>
 </body>
 </html>

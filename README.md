@@ -10,8 +10,9 @@ Ejemplos interactivos para el navegador (Three.js / WebXR, compatibles con Meta 
 ├── animaciones/                Cada subcarpeta es una animación completa (HTML + anexos)
 │   ├── aws-elastic/            Contenedores Elastic en AWS
 │   ├── bb84-qkd/               Protocolo BB84 de distribución cuántica de claves
-│   ├── entrelazamiento-cuantico/  Entrelazamiento de dos qubits (+ GIF de muestra)
-│   ├── esfera-bloch/           Superposición de un qubit en la esfera de Bloch
+│   ├── entrelazamiento-cuantico/  Pares de Bell, correlaciones y test CHSH (+ GIF de muestra)
+│   ├── esfera-bloch/           Un qubit en la esfera de Bloch: puertas y medición
+│   │                           (las tres cuánticas guardan su versión anterior en original.html)
 │   └── leprechaun-3d/          Escena VR con el leprechaun y skybox
 ├── visor/                      Visor 3D / VR genérico
 │   ├── index.html
@@ -20,10 +21,16 @@ Ejemplos interactivos para el navegador (Three.js / WebXR, compatibles con Meta 
 │   ├── personajes/             Objetos centrales (se escalan a 1,5 m)
 │   ├── escenarios/             Entornos a escala real
 │   ├── skyboxes/               Esferas de cielo para el fondo
-│   └── catalogo.json           Índice que lee el visor (generado)
-├── shared/                     Código común: skybox y VR (vr-utils.js), botón «← Galería» (nav.js), aviso file:// (file-guard.js)
-├── herramientas/generar_catalogo.py
-├── herramientas/servidor.py     Servidor local (tipos MIME correctos, puerto libre)
+│   └── catalogo.json           Índice que lee el visor (se genera solo, ver abajo)
+├── shared/                     Código común
+│   ├── vr-utils.js             Skybox, cielo procedural, ajuste para VR
+│   ├── bloch-kit.js            Física de qubits y esfera de Bloch 3D (Bloch y Entrelazamiento)
+│   ├── quantum.css             Estilos de las animaciones cuánticas
+│   ├── nav.js / file-guard.js  Botón «← Galería» y aviso al abrir con doble clic
+├── herramientas/
+│   ├── generar_catalogo.py     Escanea modelos/ y escribe catalogo.json
+│   └── servidor.py             Servidor local (catálogo en vivo, MIME correctos, puerto libre)
+├── .github/workflows/pages.yml Publica en GitHub Pages regenerando el catálogo
 └── start-server.bat            Lanza el servidor local y abre el navegador
 ```
 
@@ -56,13 +63,28 @@ La URL guarda la combinación elegida para compartirla, por ejemplo:
 
 En VR, el stick izquierdo te desplaza y el derecho gira en pasos de 30°.
 
-### Añadir modelos nuevos
+### Añadir modelos nuevos (detección automática)
 
-1. Copia el fichero a `modelos/personajes/`, `modelos/escenarios/` o `modelos/skyboxes/`.
-2. Ejecuta `python herramientas/generar_catalogo.py`.
-3. Haz commit de los dos cambios: el modelo y `modelos/catalogo.json`.
+Copia el `.glb`, `.gltf` o `.stl` dentro de `modelos/`. **No hay que editar nada más.**
+
+- **En local** (`start-server.bat`): el servidor genera el catálogo en cada petición. Recarga la página y el modelo aparece en la ventana «Abrir modelo…» y en la galería. `modelos/catalogo.json` también se actualiza en disco.
+- **En GitHub Pages:** haz `git add` + `commit` + `push`. La Action `.github/workflows/pages.yml` regenera el catálogo y publica el sitio en 1-2 minutos.
+
+La subcarpeta decide el uso por defecto: `personajes/` (modelo), `escenarios/` (escenario), `skyboxes/` (fondo). Cualquier otra subcarpeta, por ejemplo `modelos/mobiliario/`, aparece como una categoría nueva de modelos. Si sirves la web con otro servidor, ejecuta antes `python herramientas/generar_catalogo.py`.
 
 GitHub rechaza ficheros de más de 100 MB. Para modelos tan grandes, comprímelos (p. ej. `npx @gltf-transform/cli optimize in.glb out.glb`) o usa Git LFS.
+
+## Animaciones cuánticas (versión 2)
+
+Las tres se reescribieron para corregir errores de física y mejorar el diseño. Las versiones anteriores siguen en `original.html`, dentro de cada carpeta, y se enlazan desde la galería.
+
+| Animación | Corrección de física | Novedades |
+|---|---|---|
+| Esfera de Bloch | Los ejes estaban en espejo (sistema levógiro): φ giraba al revés. Las amplitudes aproximadas se mostraban como raíces exactas (0,70 → 1/√2) | Deslizadores θ/φ, 6 estados de referencia, puertas X Y Z H S S† T T† animadas como rotaciones, medida con colapso, histograma de N medidas con error típico y arcos θ/φ |
+| Entrelazamiento | Cada qubit tenía su propio estado puro y su P(0) variaba. En un estado de Bell cada qubit es una **mezcla** (vector en el centro, 50/50), y las partículas viajando sugerían una señal | 4 estados de Bell y un estado producto de control, medida con colapso de la pareja, tabla de correlaciones con marginales (no hay señal) y test de Bell CHSH (≈ 2√2 frente al límite clásico 2) |
+| BB84 | El QBER se calculaba con la clave entera, lo que en la práctica la revelaría. Con N = 10, Eve pasaba sin ser detectada el 24 % de las veces | N hasta 2000, Eve parcial, ruido del canal, paso de **muestra pública** con intervalo de confianza del 95 %, notación + / × (antes ⊕ ⊗, que significan XOR y producto tensorial), polarizaciones dibujadas con su ángulo y relación con la esfera de Bloch |
+
+Las tres funcionan también con doble clic (`file://`), se adaptan al móvil y respetan `prefers-reduced-motion`. La física común está en `shared/bloch-kit.js`, y sus fórmulas se comprobaron con tests automáticos (todas las puertas coinciden con su rotación en la esfera).
 
 ## Problemas corregidos en `leprechaun-3d`
 

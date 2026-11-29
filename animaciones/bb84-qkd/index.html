@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BB84 QKD – Distribución Cuántica de Claves</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🔐%3C/text%3E%3C/svg%3E">
 <style>
 /* ===== VARIABLES & RESET ===== */
 :root {
@@ -697,6 +698,53 @@ body {
 .btn-nav:disabled { opacity: 0.25; cursor: not-allowed; }
 .step-ctr { color: var(--dim); font-size: 0.88rem; min-width: 70px; text-align: center; }
 
+/* ===== MEJORAS v2: ajustes, polarización SVG, esfera de Bloch, muestra QBER ===== */
+.settings {
+  display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center; align-items: center;
+  max-width: 980px; margin: 0 auto 8px; padding: 10px 16px; position: relative; z-index: 1;
+  background: rgba(255,255,255,0.025); border: 1px solid var(--border); border-radius: 12px; font-size: 0.8rem; color: var(--dim);
+}
+.settings label { display: inline-flex; align-items: center; gap: 8px; }
+.settings select, .settings input[type=range] { accent-color: var(--channel); }
+.settings select { background: #0c0c26; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; font: inherit; }
+.settings output { color: var(--text); min-width: 38px; display: inline-block; font-variant-numeric: tabular-nums; }
+.settings .eve-only { display: none; }
+.settings.eve-on .eve-only { display: inline-flex; }
+.ph { display: inline-flex; vertical-align: middle; }
+.ph svg, .photon-pop svg, .measuring-photon svg { width: 28px; height: 28px; overflow: visible; display: block; }
+.photon-animated svg { width: 30px; height: 30px; display: block; }
+.ph svg line, .ph svg path, .photon-pop svg line, .photon-pop svg path, .photon-animated svg line, .photon-animated svg path,
+.measuring-photon svg line, .measuring-photon svg path { stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; fill: none; }
+@keyframes photonPop { /* sin giro: la orientación ES la información del fotón */
+  0% { transform: scale(0); opacity: 0; }
+  15% { transform: scale(1.3); opacity: 1; }
+  30%, 85% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.8); opacity: 0; }
+}
+.base-b { font-family: "Cambria Math", Georgia, serif; min-width: 30px; text-align: center; }
+.more-rows { text-align: center; color: var(--dim); font-size: 0.78rem; padding: 8px 0 0; }
+.more-rows button { margin-left: 8px; padding: 3px 12px; font-size: 0.7rem; }
+.td-sample { background: rgba(255,215,0,0.10) !important; border: 1px solid rgba(255,215,0,0.45) !important; }
+.bloch-mini { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.bloch-mini svg { width: 230px; height: 230px; flex: none; }
+.bloch-mini .txt { flex: 1; min-width: 240px; font-size: 0.83rem; line-height: 1.6; color: #b9c3ff; }
+.qber-bar { position: relative; overflow: visible; }
+.qber-bar .thr { position: absolute; top: -5px; bottom: -5px; width: 2px; background: #fff; }
+.qber-bar .ci { position: absolute; top: 2px; bottom: 2px; background: rgba(255,255,255,0.35); border-radius: 3px; }
+.mono { font-variant-numeric: tabular-nums; }
+.footer-note { text-align: center; color: var(--dim); font-size: 0.75rem; padding: 0 20px 30px; position: relative; z-index: 1; }
+.footer-note a { color: var(--channel); }
+@keyframes measureCollapse { /* sin giro: girar el fotón cambiaría su polarización */
+  0% { left: 0; opacity: 0; transform: translateY(-50%) scale(1); }
+  15% { opacity: 1; }
+  70% { opacity: 1; transform: translateY(-50%) scale(1); filter: blur(0); }
+  100% { left: 100px; opacity: 0; transform: translateY(-50%) scale(0.4); filter: blur(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .photon-animated { opacity: 1; position: static; transform: none; }
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 620px) {
   .si-line  { width: 22px; }
@@ -726,8 +774,14 @@ body {
 
 <!-- Top controls -->
 <div class="top-controls">
-  <button class="btn btn-new" onclick="newSim()">↺ Nueva Simulación</button>
-  <button class="btn btn-eve" id="eveBtn" onclick="toggleEve()">🕵 Activar a Eve</button>
+  <button class="btn btn-new" onclick="newSim()">↺ Nueva simulación</button>
+  <button class="btn btn-eve" id="eveBtn" onclick="toggleEve()" aria-pressed="false">🕵 Activar a Eve</button>
+</div>
+<div class="settings" id="settings" role="group" aria-label="Parámetros de la simulación">
+  <label>Fotones N <select id="setN"><option>10</option><option selected>20</option><option>50</option><option>100</option><option>500</option><option>2000</option></select></label>
+  <label class="eve-only">Eve intercepta <input id="setEve" type="range" min="0" max="100" step="5" value="100"> <output id="outEve">100 %</output></label>
+  <label title="Probabilidad de que el canal invierta un bit">Ruido del canal <input id="setNoise" type="range" min="0" max="20" step="1" value="0"> <output id="outNoise">0 %</output></label>
+  <label>Muestra para el QBER <select id="setSample"><option value="25">25 %</option><option value="50" selected>50 %</option><option value="75">75 %</option></select></label>
 </div>
 
 <!-- Step indicator -->
@@ -748,483 +802,425 @@ body {
 
 <script>
 // ════════════════════════════════════════════
-// BB84 QKD — SIMULACIÓN INTERACTIVA
+// BB84 QKD — SIMULACIÓN INTERACTIVA (v2)
+// Convenio: base + (rectilínea): 0 = H (0°), 1 = V (90°)
+//           base × (diagonal):   0 = D (45°), 1 = A (135°)
+// En la esfera de Bloch: H = |0⟩, V = |1⟩, D = |+⟩, A = |−⟩.
 // ════════════════════════════════════════════
 
-const N = 10; // qubits a simular
-
 const STEPS = [
-  { n:1, lbl:'Generación\nAlice',    desc:'Alice genera bits y bases aleatorias, creando fotones con polarización cuántica.' },
-  { n:2, lbl:'Transmisión\nCanal',   desc:'Los fotones viajan por el canal cuántico hacia Bob. Eve puede interceptarlos.' },
-  { n:3, lbl:'Medición\nBob',        desc:'Bob elige sus propias bases aleatorias para medir los fotones entrantes.' },
-  { n:4, lbl:'Discusión\nPública',   desc:'Alice y Bob comparan públicamente sus BASES (nunca los bits medidos).' },
-  { n:5, lbl:'Clave\nFinal + QBER',  desc:'Se extraen los bits de posiciones coincidentes. El QBER detecta a Eve.' }
+  { n:1, lbl:'Generación\nAlice',     desc:'Alice genera bits y bases aleatorias y prepara un fotón polarizado por cada bit.' },
+  { n:2, lbl:'Transmisión\nCanal',    desc:'Los fotones viajan por el canal cuántico hacia Bob. Eve puede interceptarlos y el canal puede añadir ruido.' },
+  { n:3, lbl:'Medición\nBob',         desc:'Bob mide cada fotón en una base elegida al azar, sin saber cuál usó Alice.' },
+  { n:4, lbl:'Cribado\nde bases',     desc:'Alice y Bob anuncian públicamente sus BASES (nunca los bits) y se quedan con las posiciones coincidentes.' },
+  { n:5, lbl:'Estimación\nQBER',      desc:'Sacrifican una muestra aleatoria de la clave cribada: la comparan en público para estimar la tasa de error y la descartan.' },
+  { n:6, lbl:'Clave\nfinal',          desc:'Si el QBER es aceptable, los bits restantes forman la clave (tras corrección de errores y amplificación de privacidad).' }
 ];
+const NSTEPS = STEPS.length;
+const QBER_MAX = 11;      // % — cota de seguridad de Shor–Preskill para BB84
+const ROWS_SHOWN = 20;    // filas visibles en tablas largas
 
 const S = {
-  step: 1,
-  eveOn: false,
-  aBits: [], aBases: [],          // Alice
-  eBases: [], eBits: [],          // Eve
-  txPhotons: [],                  // lo que recibe Bob (pos. alterado por Eve)
-  bBases: [], bBits: [],          // Bob
-  match: [],                      // posiciones con bases iguales
-  aKey: [], bKey: [],             // claves extraídas
-  keyErrs: [],
-  qber: 0
+  step: 1, N: 20, eveOn: false, eveFrac: 1, noise: 0, sampleFrac: 0.5, showAll: false,
+  aBits: [], aBases: [], eve: [], tx: [], bBases: [], bBits: [],
+  match: [], sifted: [], sample: [], keyIdx: [],
+  aKey: [], bKey: [], keyErrs: [], sampleErrs: 0, qber: 0, qberLo: 0, qberHi: 0
 };
 
-// ── Helpers ──────────────────────────────────
+// ── Utilidades ───────────────────────────────
 const rbit  = () => Math.random() < 0.5 ? 0 : 1;
 const rbase = () => Math.random() < 0.5 ? '+' : 'x';
+const pct = (v, d=1) => (Math.round(v * 10**d) / 10**d).toLocaleString('es-ES', {minimumFractionDigits:d, maximumFractionDigits:d}) + ' %';
+const num = (v, d=3) => (Math.round(v * 10**d) / 10**d).toLocaleString('es-ES', {minimumFractionDigits:d, maximumFractionDigits:d});
+const ANGLE = { '+0': 0, '+1': 90, 'x0': 45, 'x1': 135 };
+const NAME  = { '+0': 'H (0°) = |0⟩', '+1': 'V (90°) = |1⟩', 'x0': 'D (45°) = |+⟩', 'x1': 'A (135°) = |−⟩' };
 
-const PH_MAP = {
-  '+0': { sym:'↕', cls:'ph-v'  },
-  '+1': { sym:'↔', cls:'ph-h'  },
-  'x0': { sym:'↗', cls:'ph-d0' },
-  'x1': { sym:'↘', cls:'ph-d1' }
-};
-const phProps = (bit, base) => PH_MAP[`${base}${bit}`];
-const phHtml  = (bit, base, extra='') => {
-  const p = phProps(bit, base);
-  return `<span class="ph ${p.cls}" ${extra}>${p.sym}</span>`;
-};
+// Fotón: segmento con doble flecha en el ángulo real de polarización (una polarización es una
+// dirección sin sentido, por eso las dos puntas).
+function phSvg(angle) {
+  return `<svg viewBox="-14 -14 28 28" aria-hidden="true"><g transform="rotate(${-angle})">
+    <line x1="-11" y1="0" x2="11" y2="0"/><path d="M7,-4 L11,0 L7,4 M-7,-4 L-11,0 L-7,4"/></g></svg>`;
+}
+const phHtml = (bit, base, extra='') =>
+  `<span class="ph ${bit ? 'ph-h' : 'ph-v'}" title="${NAME[base+bit]}" ${extra}>${phSvg(ANGLE[base+bit])}</span>`;
 const bitHtml  = b  => `<span class="bit-b b${b}">${b}</span>`;
-const baseHtml = bs => `<span class="base-b ${bs==='+'?'base-rect':'base-diag'}">${bs==='+'?'⊕':'⊗'}</span>`;
+const baseHtml = bs => `<span class="base-b ${bs==='+'?'base-rect':'base-diag'}" title="${bs==='+'?'Base rectilínea':'Base diagonal'}">${bs==='+'?'+':'×'}</span>`;
 
-// ── Simulation ────────────────────────────────
-function simulate() {
-  const s = S;
-  s.aBits  = Array.from({length:N}, rbit);
-  s.aBases = Array.from({length:N}, rbase);
-
-  // Eve's random measurement bases
-  s.eBases = Array.from({length:N}, rbase);
-  s.eBits  = s.aBits.map((b,i) =>
-    s.aBases[i] === s.eBases[i] ? b : rbit()
-  );
-
-  // What Bob physically receives
-  s.txPhotons = s.aBits.map((b,i) =>
-    s.eveOn
-      ? { bit: s.eBits[i], base: s.eBases[i] }
-      : { bit: b,          base: s.aBases[i] }
-  );
-
-  // Bob measures
-  s.bBases = Array.from({length:N}, rbase);
-  s.bBits  = s.txPhotons.map((ph,i) =>
-    ph.base === s.bBases[i] ? ph.bit : rbit()
-  );
-
-  // Matching bases (Alice ↔ Bob)
-  s.match  = s.aBases.map((ba,i) => ba === s.bBases[i]);
-  s.aKey   = []; s.bKey = [];
-  for (let i=0; i<N; i++) {
-    if (s.match[i]) { s.aKey.push(s.aBits[i]); s.bKey.push(s.bBits[i]); }
-  }
-  s.keyErrs = s.aKey.map((b,i) => b !== s.bKey[i]);
-  s.qber    = s.aKey.length ? s.keyErrs.filter(Boolean).length / s.aKey.length * 100 : 0;
+// Intervalo de Wilson al 95 % para una proporción k/n
+function wilson(k, n) {
+  if (!n) return [0, 1];
+  const z = 1.96, p = k / n, d = 1 + z*z/n;
+  const c = (p + z*z/(2*n)) / d, h = z * Math.sqrt(p*(1-p)/n + z*z/(4*n*n)) / d;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// QBER teórico: Eve (intercepta y reenvía) introduce un 25 % de error en los fotones que toca;
+// el ruido invierte el bit con probabilidad p. Error si ocurre exactamente uno de los dos.
+function expectedQber() {
+  const q = S.eveOn ? 0.25 * S.eveFrac : 0, n = S.noise;
+  return q * (1 - n) + n * (1 - q);
 }
 
-// ── Controls ──────────────────────────────────
-function newSim()    { simulate(); S.step=1; render(); }
-function prevStep()  { if (S.step>1) { S.step--; render(); } }
-function nextStep()  { if (S.step<5) { S.step++; render(); } }
+// ── Simulación ────────────────────────────────
+function simulate() {
+  const s = S, N = s.N;
+  s.aBits  = Array.from({length:N}, rbit);
+  s.aBases = Array.from({length:N}, rbase);
+  s.eve = []; s.tx = [];
+  for (let i = 0; i < N; i++) {
+    let ph = { bit: s.aBits[i], base: s.aBases[i] };
+    let ev = null;
+    if (s.eveOn && Math.random() < s.eveFrac) {
+      const eb = rbase();
+      const ebit = eb === ph.base ? ph.bit : rbit();          // base equivocada → resultado al azar
+      ev = { base: eb, bit: ebit };
+      ph = { bit: ebit, base: eb };                          // Eve reenvía lo que ha medido
+    }
+    const noisy = Math.random() < s.noise;                   // ruido del canal
+    if (noisy) ph = { bit: ph.bit ^ 1, base: ph.base };
+    s.eve.push(ev);
+    s.tx.push({ ...ph, noisy });
+  }
+  s.bBases = Array.from({length:N}, rbase);
+  s.bBits  = s.tx.map((ph,i) => ph.base === s.bBases[i] ? ph.bit : rbit());
+  s.match  = s.aBases.map((b,i) => b === s.bBases[i]);
+  s.sifted = s.match.map((m,i) => m ? i : -1).filter(i => i >= 0);
+  // Muestra pública para estimar el QBER (se descarta después)
+  const m = s.sifted.length ? Math.max(1, Math.round(s.sifted.length * s.sampleFrac)) : 0;
+  s.sample = shuffle(s.sifted.slice()).slice(0, Math.min(m, s.sifted.length)).sort((a,b) => a - b);
+  const inSample = new Set(s.sample);
+  s.keyIdx = s.sifted.filter(i => !inSample.has(i));
+  s.sampleErrs = s.sample.filter(i => s.aBits[i] !== s.bBits[i]).length;
+  s.qber = s.sample.length ? s.sampleErrs / s.sample.length * 100 : 0;
+  [s.qberLo, s.qberHi] = wilson(s.sampleErrs, s.sample.length).map(v => v * 100);
+  s.aKey = s.keyIdx.map(i => s.aBits[i]);
+  s.bKey = s.keyIdx.map(i => s.bBits[i]);
+  s.keyErrs = s.aKey.map((b,i) => b !== s.bKey[i]);
+}
+
+// ── Controles ──────────────────────────────────
+function newSim()    { simulate(); S.step = 1; S.showAll = false; render(); }
+function prevStep()  { if (S.step > 1) { S.step--; render(); } }
+function nextStep()  { if (S.step < NSTEPS) { S.step++; render(); } }
 function toggleEve() {
   S.eveOn = !S.eveOn;
   const b = document.getElementById('eveBtn');
   b.classList.toggle('active', S.eveOn);
-  b.textContent = S.eveOn ? '🕵 Eve ACTIVA ▶' : '🕵 Activar a Eve';
+  b.setAttribute('aria-pressed', S.eveOn);
+  b.textContent = S.eveOn ? '🕵 Eve ACTIVA' : '🕵 Activar a Eve';
+  document.getElementById('settings').classList.toggle('eve-on', S.eveOn);
   simulate(); render();
 }
+function readSettings() {
+  S.N = +document.getElementById('setN').value;
+  S.eveFrac = +document.getElementById('setEve').value / 100;
+  S.noise = +document.getElementById('setNoise').value / 100;
+  S.sampleFrac = +document.getElementById('setSample').value / 100;
+  document.getElementById('outEve').textContent = Math.round(S.eveFrac * 100) + ' %';
+  document.getElementById('outNoise').textContent = (S.noise * 100).toFixed(0) + ' %';
+}
+function onSettings() { readSettings(); simulate(); S.showAll = false; render(); }
+function toggleRows() { S.showAll = !S.showAll; render(); }
 
 // ── Render ────────────────────────────────────
-function render() {
-  renderIndicator();
-  renderContent();
-  renderNav();
-}
+function render() { renderIndicator(); renderContent(); renderNav(); }
 
 function renderIndicator() {
   let h = '';
   STEPS.forEach((s,i) => {
     const st = S.step===s.n ? 'active' : S.step>s.n ? 'done' : '';
     const tick = S.step>s.n ? '✓' : s.n;
-    h += `<div class="si-item ${st}">
-      <div class="si-circle">${tick}</div>
-      <div class="si-label">${s.lbl.replace('\n','<br>')}</div>
-    </div>`;
-    if (i < STEPS.length-1) {
-      const ldc = S.step > s.n ? 'done' : '';
-      h += `<div class="si-line ${ldc}"></div>`;
-    }
+    h += `<div class="si-item ${st}"><div class="si-circle">${tick}</div><div class="si-label">${s.lbl.replace('\n','<br>')}</div></div>`;
+    if (i < STEPS.length-1) h += `<div class="si-line ${S.step > s.n ? 'done' : ''}"></div>`;
   });
-  document.getElementById('stepInd').innerHTML  = h;
+  document.getElementById('stepInd').innerHTML = h;
   document.getElementById('stepDesc').textContent = STEPS[S.step-1].desc;
 }
-
 function renderNav() {
   document.getElementById('btnPrev').disabled = S.step===1;
-  document.getElementById('btnNext').disabled = S.step===5;
-  document.getElementById('stepCtr').textContent = `Paso ${S.step} / 5`;
+  document.getElementById('btnNext').disabled = S.step===NSTEPS;
+  document.getElementById('stepCtr').textContent = `Paso ${S.step} / ${NSTEPS}`;
 }
-
 function renderContent() {
   const v = document.getElementById('stepView');
   const d = document.createElement('div');
   d.className = 'step-view';
-  d.innerHTML = [null, step1, step2, step3, step4, step5][S.step]();
+  d.innerHTML = [null, step1, step2, step3, step4, step5, step6][S.step]();
   v.innerHTML = '';
   v.appendChild(d);
 }
+// Filas visibles de una tabla larga + aviso
+function visibleRows(indices) { return S.showAll ? indices : indices.slice(0, ROWS_SHOWN); }
+function moreRows(total) {
+  if (total <= ROWS_SHOWN) return '';
+  return `<div class="more-rows">${S.showAll ? `Mostrando las ${total} filas` : `Mostrando ${ROWS_SHOWN} de ${total} filas`}
+    <button class="btn btn-nav" onclick="toggleRows()">${S.showAll ? 'Ver menos' : 'Ver todas'}</button></div>`;
+}
+const allIdx = () => Array.from({length:S.N}, (_,i) => i);
 
-// ── STEP 1: Alice ─────────────────────────────
+// ── PASO 1: Alice ─────────────────────────────
+function blochMini() {
+  // Círculo máximo xz de la esfera de Bloch: los 4 estados de BB84
+  const pt = (x, y, ang, bit, lbl, pos) => `
+    <g transform="translate(${x},${y})"><circle r="15" fill="#0c0c26" stroke="${bit ? 'var(--bit1)' : 'var(--bit0)'}" stroke-width="1.5"/>
+    <g transform="rotate(${-ang})" stroke="${bit ? 'var(--bit1)' : 'var(--bit0)'}" stroke-width="2.2" stroke-linecap="round" fill="none">
+    <line x1="-9" y1="0" x2="9" y2="0"/><path d="M5,-3.5 L9,0 L5,3.5 M-5,-3.5 L-9,0 L-5,3.5"/></g>
+    <text x="${pos[0]}" y="${pos[1]}" fill="#dde0ff" font-size="13" text-anchor="${pos[2] || 'middle'}" font-family="Cambria Math, Georgia, serif">${lbl}</text></g>`;
+  return `<svg viewBox="-135 -128 270 256" role="img" aria-label="Estados de BB84 en la esfera de Bloch">
+    <circle r="85" fill="rgba(68,136,255,0.06)" stroke="#4466aa" stroke-width="1.2"/>
+    <line x1="0" y1="-105" x2="0" y2="105" stroke="#4dabf7" stroke-width="1" stroke-dasharray="4 3"/>
+    <line x1="-105" y1="0" x2="105" y2="0" stroke="#ff6b6b" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="0" y="-110" fill="#74c0fc" font-size="12" text-anchor="middle">eje z · base +</text>
+    <text x="88" y="-24" fill="#ff8787" font-size="12" text-anchor="middle">eje x · base ×</text>
+    ${pt(0,-85, 0, 0, '|0⟩ = H', [21,5,'start'])}${pt(0,85, 90, 1, '|1⟩ = V', [21,5,'start'])}
+    ${pt(85,0, 45, 0, '|+⟩ = D', [0,33])}${pt(-85,0, 135, 1, '|−⟩ = A', [0,33])}
+  </svg>`;
+}
 function step1() {
-  const { aBits:ab, aBases:ab2 } = S;
-  let rows = '';
-  for (let i=0; i<N; i++) {
-    rows += `<tr>
-      <td class="pos">${i+1}</td>
-      <td>${bitHtml(ab[i])}</td>
-      <td>${baseHtml(ab2[i])}</td>
-      <td>${phHtml(ab[i], ab2[i])}</td>
-    </tr>`;
-  }
-  
-  // Animación de generación de fotones
-  const photonGenAnim = `
-    <div class="card alice-c" style="margin-bottom:16px;">
-      <div class="card-title">⚡ Generador Cuántico de Fotones</div>
-      <div class="photon-generation">
-        <div class="generator-box">
-          <div style="font-size:2.5rem;margin-bottom:10px;">⚛️</div>
-          <div style="font-weight:700;color:var(--alice);font-size:1rem;">FUENTE CUÁNTICA</div>
-          <div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Generando fotones...</div>
-          <div class="photon-burst">
-            <span class="photon-pop ph-v">↕</span>
-            <span class="photon-pop ph-h">↔</span>
-            <span class="photon-pop ph-d0">↗</span>
-            <span class="photon-pop ph-d1">↘</span>
-            <span class="photon-pop ph-v">↕</span>
-            <span class="photon-pop ph-d0">↗</span>
-            <span class="photon-pop ph-h">↔</span>
-            <span class="photon-pop ph-d1">↘</span>
-          </div>
-        </div>
-      </div>
-      <div style="text-align:center;padding:10px;color:var(--dim);font-size:0.8rem;">
-        ✨ Cada fotón codifica un bit cuántico según la base elegida ✨
-      </div>
-    </div>
-  `;
-  
+  const rows = visibleRows(allIdx()).map(i => `<tr>
+      <td class="pos">${i+1}</td><td>${bitHtml(S.aBits[i])}</td><td>${baseHtml(S.aBases[i])}</td><td>${phHtml(S.aBits[i], S.aBases[i])}</td>
+    </tr>`).join('');
+  const pops = allIdx().slice(0, 8).map(i => `<span class="photon-pop ${S.aBits[i] ? 'ph-h' : 'ph-v'}">${phSvg(ANGLE[S.aBases[i]+S.aBits[i]])}</span>`).join('');
   return `
-    ${photonGenAnim}
     <div class="card alice-c">
-      <div class="card-title">📋 Tabla de Preparación de Alice</div>
-      <table class="qtable">
-        <thead><tr>
-          <th>#</th><th>Bit</th><th>Base</th><th>Fotón</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
+      <div class="card-title">⚡ Fuente de fotones de Alice</div>
+      <div class="photon-generation"><div class="generator-box">
+          <div style="font-size:2.5rem;margin-bottom:10px;">⚛️</div>
+          <div style="font-weight:700;color:var(--alice);font-size:1rem;">FUENTE DE FOTONES</div>
+          <div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Sus primeros fotones:</div>
+          <div class="photon-burst">${pops}</div>
+      </div></div>
+    </div>
+    <div class="card alice-c">
+      <div class="card-title">📋 Tabla de preparación de Alice (${S.N} fotones)</div>
+      <table class="qtable"><thead><tr><th>#</th><th>Bit</th><th>Base</th><th>Fotón</th></tr></thead><tbody>${rows}</tbody></table>
+      ${moreRows(S.N)}
     </div>
     ${legendHtml()}
-    <div class="info-box">
-      <strong>Codificación cuántica:</strong> Cada bit se codifica en la polarización de un fotón según la base elegida.
-      Base ⊕ (rectilínea): ↕ = bit 0, ↔ = bit 1.
-      Base ⊗ (diagonal): ↗ = bit 0, ↘ = bit 1.<br>
-      Sin conocer la base empleada, no existe ninguna medida que permita extraer el bit sin probabilidad de error.
-    </div>`;
-}
-
-// ── STEP 2: Transmission ──────────────────────
-function step2() {
-  const { aBits:ab, aBases:ab2, eBases:eb, eBits:bi, txPhotons:tx, eveOn } = S;
-
-  let alicePhs = ab.map((b,i) => phHtml(b, ab2[i], `title="Base:${ab2[i]} Bit:${b}"`)).join('');
-  let txPhs    = tx.map((p,i) => {
-    const changed = eveOn && (p.bit!==ab[i] || p.base!==ab2[i]);
-    const extra   = changed ? 'style="filter:drop-shadow(0 0 6px var(--eve));" title="⚠ Alterado por Eve"' : `title="Base:${p.base} Bit:${p.bit}"`;
-    return phHtml(p.bit, p.base, extra);
-  }).join('');
-
-  let eveAlert = '';
-  let eveTable = '';
-  if (eveOn) {
-    eveAlert = `<div class="eve-alert">⚠️ <div><strong>Eve está interceptando</strong> — Mide cada fotón con una base aleatoria y re-emite un nuevo fotón según su resultado. Si su base difiere de la de Alice, el fotón queda en un estado cuántico diferente, introduciendo errores detectables.</div></div>`;
-
-    let rows = '';
-    for (let i=0; i<N; i++) {
-      const baseOk = ab2[i] === eb[i];
-      rows += `<tr>
-        <td class="pos">${i+1}</td>
-        <td>${phHtml(ab[i],ab2[i])}</td>
-        <td>${baseHtml(eb[i])}</td>
-        <td>${phHtml(bi[i],eb[i])}</td>
-        <td class="${!baseOk?'td-error':'td-ok'}">${phHtml(tx[i].bit,tx[i].base)} ${!baseOk?'<span style="color:var(--eve);font-size:0.7rem">⚠</span>':''}</td>
-      </tr>`;
-    }
-    eveTable = `<div class="card eve-c">
-      <div class="card-title">🕵 Eve — Intercepción y Re-emisión</div>
-      <table class="qtable">
-        <thead><tr>
-          <th>#</th><th>Recibe de Alice</th><th>Base de Eve</th><th>Eve mide</th><th>Re-envía a Bob</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>`;
-  }
-
-  // Fotones animados para visualización
-  const animPhotons = `
-    <span class="photon-animated ph-v">↕</span>
-    <span class="photon-animated ph-d0">↗</span>
-    <span class="photon-animated ph-h">↔</span>
-    <span class="photon-animated ph-d1">↘</span>
-    <span class="photon-animated ph-v">↕</span>
-    <span class="photon-animated ph-d0">↗</span>
-  `;
-
-  const midHtml = eveOn
-    ? `<div class="ch-arrow"><div class="arrow-line">${animPhotons}</div><div style="font-size:.68rem;color:var(--bit0)">→ fotones →</div></div>
-       <div class="party-box eve-box"><div style="font-size:1.4rem">🕵</div><div style="font-weight:700;color:var(--eve);margin:4px 0">EVE</div><div style="font-size:.72rem;color:var(--dim)">intercepta</div></div>
-       <div class="ch-arrow"><div class="arrow-line">${animPhotons}</div><div style="font-size:.68rem;color:var(--eve)">→ alterados →</div></div>`
-    : `<div class="ch-arrow"><div class="arrow-line">${animPhotons}</div><div style="font-size:.68rem;color:var(--bit0)">→→→ fotones →→→</div><div style="font-size:.68rem;color:var(--dim)">canal limpio</div></div>`;
-
-  return `
-    ${eveAlert}
     <div class="card ch-c">
-      <div class="card-title">📡 Canal Cuántico</div>
-      <div class="tx-visual">
-        <div class="party-box alice-box">
-          <div style="font-size:1.4rem;margin-bottom:6px">👩‍💻</div>
-          <div style="font-weight:700;color:var(--alice);margin-bottom:8px">ALICE</div>
-          <div class="ph-stream">${alicePhs}</div>
-        </div>
-        ${midHtml}
-        <div class="party-box bob-box">
-          <div style="font-size:1.4rem;margin-bottom:6px">👨‍💻</div>
-          <div style="font-weight:700;color:var(--bob);margin-bottom:8px">BOB</div>
-          <div class="ph-stream">${txPhs}</div>
+      <div class="card-title">🌐 Los cuatro estados en la esfera de Bloch</div>
+      <div class="bloch-mini">${blochMini()}
+        <div class="txt">
+          La polarización de un fotón es un qubit: <b>H = |0⟩</b>, <b>V = |1⟩</b>, <b>D = |+⟩</b> y <b>A = |−⟩</b>.<br>
+          Los dos estados de una misma base están en polos <b>opuestos</b> de la esfera (son ortogonales): se distinguen con certeza.<br>
+          Las dos bases forman <b>90°</b> en la esfera (bases «conjugadas»). Medir en la base equivocada da 0 o 1 con un <b>50 %</b> exacto, porque cos²(45°) = ½ (ver la <a href="../esfera-bloch/index.html" style="color:var(--channel)">esfera de Bloch</a>).
         </div>
       </div>
     </div>
-    ${eveTable}
     <div class="info-box">
-      <strong>Teorema de no-clonación:</strong> Eve no puede copiar un fotón desconocido sin perturbarlo.
-      Al medirlo, colapsa la función de onda y debe re-emitir un nuevo fotón. Si su base es incorrecta (ocurre ~50% de las veces),
-      introduce una perturbación que resultará en ~25% de errores en la clave compartida.
+      <strong>Codificación:</strong> base <b>+</b> (rectilínea): 0 = ↔ horizontal, 1 = ↕ vertical · base <b>×</b> (diagonal): 0 = 45°, 1 = 135°.
+      Sin conocer la base, ninguna medida puede leer el bit sin riesgo de error.
     </div>`;
 }
 
-// ── STEP 3: Bob ───────────────────────────────
-function step3() {
-  const { txPhotons:tx, bBases:bb, bBits:bbt } = S;
-  let rows = '';
-  for (let i=0; i<N; i++) {
-    rows += `<tr>
-      <td class="pos">${i+1}</td>
-      <td>${phHtml(tx[i].bit, tx[i].base)}</td>
-      <td>${baseHtml(bb[i])}</td>
-      <td>${phHtml(bbt[i], bb[i])}</td>
-      <td>${bitHtml(bbt[i])}</td>
-    </tr>`;
+// ── PASO 2: Transmisión ──────────────────────
+function step2() {
+  const { aBits:ab, aBases:ab2, tx, eve, eveOn } = S;
+  const nEve = eve.filter(Boolean).length, nNoise = tx.filter(p => p.noisy).length;
+  const stream = (arr) => arr.slice(0, 12).map(x => x).join('');
+  const alicePhs = stream(allIdx().map(i => phHtml(ab[i], ab2[i])));
+  const txPhs = stream(allIdx().map(i => {
+    const changed = tx[i].bit !== ab[i] || tx[i].base !== ab2[i];
+    return phHtml(tx[i].bit, tx[i].base, changed ? 'style="filter:drop-shadow(0 0 6px var(--eve));"' : '');
+  }));
+  const anim = allIdx().slice(0, 6).map(i => `<span class="photon-animated ${tx[i].bit ? 'ph-h' : 'ph-v'}">${phSvg(ANGLE[tx[i].base + tx[i].bit])}</span>`).join('');
+  let eveAlert = '', eveTable = '';
+  if (eveOn) {
+    eveAlert = `<div class="eve-alert">⚠️ <div><strong>Eve intercepta ${nEve} de ${S.N} fotones</strong> (${Math.round(S.eveFrac*100)} % previsto). Mide cada uno en una base al azar y reenvía a Bob un fotón nuevo con lo que ha obtenido. Si acierta la base, el fotón llega intacto. Si no, llega en la otra base.</div></div>`;
+    const idx = visibleRows(allIdx());
+    const rows = idx.map(i => {
+      const e = eve[i];
+      if (!e) return `<tr><td class="pos">${i+1}</td><td>${phHtml(ab[i],ab2[i])}</td><td colspan="2" style="color:var(--dim)">no interceptado</td><td>${phHtml(tx[i].bit,tx[i].base)}</td></tr>`;
+      const ok = ab2[i] === e.base;
+      return `<tr><td class="pos">${i+1}</td><td>${phHtml(ab[i],ab2[i])}</td><td>${baseHtml(e.base)}</td><td>${phHtml(e.bit,e.base)}</td>
+        <td class="${ok ? 'td-ok' : 'td-error'}">${phHtml(tx[i].bit,tx[i].base)} ${ok ? '' : '<span style="color:var(--eve);font-size:0.7rem">⚠ base distinta</span>'}</td></tr>`;
+    }).join('');
+    eveTable = `<div class="card eve-c"><div class="card-title">🕵 Eve: intercepta y reenvía</div>
+      <table class="qtable"><thead><tr><th>#</th><th>Recibe de Alice</th><th>Base de Eve</th><th>Eve mide</th><th>Reenvía a Bob</th></tr></thead><tbody>${rows}</tbody></table>
+      ${moreRows(S.N)}</div>`;
   }
-  
-  // Animación de medición cuántica
-  const measurementAnim = `
-    <div class="card bob-c" style="margin-bottom:16px;">
-      <div class="card-title">🔬 Proceso de Medición Cuántica</div>
+  const noiseNote = S.noise > 0 ? `<div class="info-box">📶 <strong>Ruido del canal (${Math.round(S.noise*100)} %):</strong> ${nNoise} fotones han llegado con el bit invertido por imperfecciones de la fibra o de los detectores. En un canal real siempre hay algo de ruido, y Alice y Bob no pueden distinguirlo de Eve. Todo error cuenta como posible espionaje.</div>` : '';
+  const midHtml = eveOn
+    ? `<div class="ch-arrow"><div class="arrow-line">${anim}</div><div style="font-size:.68rem;color:var(--bit0)">→ fotones →</div></div>
+       <div class="party-box eve-box"><div style="font-size:1.4rem">🕵</div><div style="font-weight:700;color:var(--eve);margin:4px 0">EVE</div><div style="font-size:.72rem;color:var(--dim)">intercepta</div></div>
+       <div class="ch-arrow"><div class="arrow-line">${anim}</div><div style="font-size:.68rem;color:var(--eve)">→ reenviados →</div></div>`
+    : `<div class="ch-arrow"><div class="arrow-line">${anim}</div><div style="font-size:.68rem;color:var(--bit0)">→ fotones →</div><div style="font-size:.68rem;color:var(--dim)">${S.noise ? 'canal con ruido' : 'canal limpio'}</div></div>`;
+  return `${eveAlert}
+    <div class="card ch-c"><div class="card-title">📡 Canal cuántico</div>
+      <div class="tx-visual">
+        <div class="party-box alice-box"><div style="font-size:1.4rem;margin-bottom:6px">👩‍💻</div><div style="font-weight:700;color:var(--alice);margin-bottom:8px">ALICE envía</div><div class="ph-stream">${alicePhs}</div></div>
+        ${midHtml}
+        <div class="party-box bob-box"><div style="font-size:1.4rem;margin-bottom:6px">👨‍💻</div><div style="font-weight:700;color:var(--bob);margin-bottom:8px">BOB recibe</div><div class="ph-stream">${txPhs}</div></div>
+      </div>
+      <p style="text-align:center;color:var(--dim);font-size:.75rem">Primeros ${Math.min(12, S.N)} fotones. Los resaltados en rojo han cambiado por el camino.</p>
+    </div>
+    ${eveTable}${noiseNote}
+    <div class="info-box"><strong>Teorema de no clonación:</strong> Eve no puede copiar un fotón desconocido. Tiene que medirlo, y al medirlo lo destruye y debe reenviar otro.
+      Acierta la base la mitad de las veces. Cuando falla, el fotón que reenvía da a Bob un resultado al azar.
+      Resultado: un <b>25 %</b> de error en los bits que Alice y Bob conservan (½ × ½).</div>`;
+}
+
+// ── PASO 3: Bob ───────────────────────────────
+function step3() {
+  const { tx, bBases:bb, bBits:bbt } = S;
+  const rows = visibleRows(allIdx()).map(i => {
+    const same = tx[i].base === bb[i];
+    return `<tr><td class="pos">${i+1}</td><td>${phHtml(tx[i].bit, tx[i].base)}</td><td>${baseHtml(bb[i])}</td>
+      <td>${phHtml(bbt[i], bb[i])}</td><td>${bitHtml(bbt[i])}</td>
+      <td style="font-size:.72rem;color:${same ? 'var(--alice)' : 'var(--dim)'}">${same ? 'determinista' : 'al azar (50 %)'}</td></tr>`;
+  }).join('');
+  const bases = bb.slice(0, 12).map(baseHtml).join(' ');
+  const beam = allIdx().slice(0, 3).map(i => `<span class="measuring-photon ${tx[i].bit ? 'ph-h' : 'ph-v'}">${phSvg(ANGLE[tx[i].base + tx[i].bit])}</span>`).join('');
+  return `
+    <div class="card bob-c">
+      <div class="card-title">🔬 Medición de Bob</div>
       <div class="measurement-visual">
-        <div style="text-align:center;">
-          <div style="font-size:1.5rem;color:var(--channel);">📡</div>
-          <div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Fotones<br>entrantes</div>
-        </div>
-        
-        <div class="measurement-beam">
-          <span class="measuring-photon ph-v">↕</span>
-          <span class="measuring-photon ph-d0">↗</span>
-          <span class="measuring-photon ph-h">↔</span>
-        </div>
-        
+        <div style="text-align:center;"><div style="font-size:1.5rem;color:var(--channel);">📡</div><div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Fotones<br>entrantes</div></div>
+        <div class="measurement-beam">${beam}</div>
         <div class="detector-box">
           <div class="collapse-indicator">⚡</div>
           <div style="font-weight:700;color:var(--bob);font-size:1rem;margin-top:10px;">DETECTOR</div>
-          <div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Base: ${baseHtml(bb[0])} ${baseHtml(bb[1])} ${baseHtml(bb[2])}</div>
-          <div style="font-size:0.7rem;color:var(--dim);margin-top:8px;">⚡ Colapso de función de onda ⚡</div>
+          <div style="font-size:0.75rem;color:var(--dim);margin-top:6px;">Bases de Bob (primeras ${Math.min(12, S.N)}):</div>
+          <div style="margin-top:4px;line-height:2">${bases}</div>
         </div>
-        
-        <div style="text-align:center;">
-          <div style="font-size:1.5rem;color:var(--bob);">📊</div>
-          <div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Bits<br>medidos</div>
-        </div>
+        <div style="text-align:center;"><div style="font-size:1.5rem;color:var(--bob);">📊</div><div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Bits<br>medidos</div></div>
       </div>
     </div>
-  `;
-  
-  return `
-    ${measurementAnim}
     <div class="card bob-c">
-      <div class="card-title">📋 Tabla de Mediciones de Bob</div>
-      <table class="qtable">
-        <thead><tr>
-          <th>#</th><th>Fotón recibido</th><th>Base de Bob</th><th>Resultado</th><th>Bit</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
+      <div class="card-title">📋 Tabla de mediciones de Bob</div>
+      <table class="qtable"><thead><tr><th>#</th><th>Fotón recibido</th><th>Base de Bob</th><th>Resultado</th><th>Bit</th><th>¿Cómo?</th></tr></thead><tbody>${rows}</tbody></table>
+      ${moreRows(S.N)}
     </div>
     ${legendHtml()}
-    <div class="info-box">
-      <strong>Colapso de la función de onda:</strong>
-      Si Bob elije la misma base que Alice usó para codificar, obtiene el bit original con 100% de fidelidad.
-      Si elige la base errónea, el fotón colapsa aleatoriamente: 50% probabilidad de cada resultado.
-      Estos bits descartados no forman parte de la clave — se eliminarán en el siguiente paso.
-    </div>`;
+    <div class="info-box"><strong>Colapso:</strong> si Bob usa la base del fotón que le llega, obtiene su bit con certeza.
+      Si usa la otra base, el resultado es 0 o 1 con un 50 % exacto, y el fotón queda en el estado medido.
+      Bob todavía no sabe qué bits son fiables.</div>`;
 }
 
-// ── STEP 4: Public discussion ─────────────────
+// ── PASO 4: Cribado ───────────────────────────
 function step4() {
   const { aBits:ab, aBases:ab2, bBases:bb, bBits:bbt, match } = S;
-  const matchCnt = match.filter(Boolean).length;
-  let rows = '';
-  for (let i=0; i<N; i++) {
+  const matchCnt = S.sifted.length;
+  const rows = visibleRows(allIdx()).map(i => {
     const m = match[i];
-    rows += `<tr>
-      <td class="pos">${i+1}</td>
-      <td>${bitHtml(ab[i])}</td>
-      <td>${baseHtml(ab2[i])}</td>
-      <td>${baseHtml(bb[i])}</td>
-      <td>${bitHtml(bbt[i])}</td>
-      <td class="${m?'td-match':'td-nomatch'}">${m?'<span style="color:var(--match)">✓ Coincide</span>':'<span style="color:var(--nomatch)">✗ Descarta</span>'}</td>
-    </tr>`;
-  }
-  
-  // Animación de intercambio de bases
-  const baseExchangeAnim = `
-    <div class="card ch-c" style="margin-bottom:16px;">
-      <div class="card-title">📡 Intercambio Público de Bases</div>
-      <div class="base-exchange">
-        <div class="base-sender">
-          <div class="base-icon" style="color:var(--alice);">👩‍💻</div>
-          <div style="font-weight:700;color:var(--alice);font-size:0.9rem;">ALICE</div>
-          <div style="font-size:0.75rem;color:var(--dim);">envía bases</div>
-        </div>
-        <div class="base-stream">
-          <span class="base-flying" style="color:var(--alice);">⊕</span>
-          <span class="base-flying" style="color:var(--alice);">⊗</span>
-          <span class="base-flying" style="color:var(--alice);">⊕</span>
-          <span class="base-flying" style="color:var(--alice);">⊗</span>
-        </div>
-        <div class="base-receiver">
-          <div class="base-icon" style="color:var(--bob);">👨‍💻</div>
-          <div style="font-weight:700;color:var(--bob);font-size:0.9rem;">BOB</div>
-          <div style="font-size:0.75rem;color:var(--dim);">compara bases</div>
-        </div>
-      </div>
-      <div style="text-align:center;padding:10px;color:var(--dim);font-size:0.8rem;">
-        ↔️ Canal clásico público (sin secretos) ↔️
-      </div>
-    </div>
-  `;
-  
+    return `<tr><td class="pos">${i+1}</td><td>${bitHtml(ab[i])}</td><td>${baseHtml(ab2[i])}</td><td>${baseHtml(bb[i])}</td><td>${bitHtml(bbt[i])}</td>
+      <td class="${m?'td-match':'td-nomatch'}">${m?'<span style="color:var(--match)">✓ Se queda</span>':'<span style="color:var(--nomatch)">✗ Descarta</span>'}</td></tr>`;
+  }).join('');
   return `
-    ${baseExchangeAnim}
     <div class="card ch-c">
-      <div class="card-title">📊 Resultado de la Comparación</div>
+      <div class="card-title">📡 Comparación pública de bases</div>
+      <div class="base-exchange">
+        <div class="base-sender"><div class="base-icon" style="color:var(--alice);">👩‍💻</div><div style="font-weight:700;color:var(--alice);font-size:0.9rem;">ALICE</div><div style="font-size:0.75rem;color:var(--dim);">anuncia sus bases</div></div>
+        <div class="base-stream">${ab2.slice(0,4).map(b => `<span class="base-flying" style="color:var(--alice);">${b==='+'?'+':'×'}</span>`).join('')}</div>
+        <div class="base-receiver"><div class="base-icon" style="color:var(--bob);">👨‍💻</div><div style="font-weight:700;color:var(--bob);font-size:0.9rem;">BOB</div><div style="font-size:0.75rem;color:var(--dim);">compara y responde</div></div>
+      </div>
+      <div style="text-align:center;padding:10px;color:var(--dim);font-size:0.8rem;">Canal clásico <b>público y autenticado</b>: Eve puede escuchar, pero no suplantar.</div>
+    </div>
+    <div class="card ch-c">
+      <div class="card-title">📊 Clave cribada</div>
       <div class="stat-row" style="margin-bottom:12px;">
         <div class="stat-item"><div class="stat-value" style="color:var(--match)">${matchCnt}</div><div class="stat-label">bases coinciden</div></div>
-        <div class="stat-item"><div class="stat-value" style="color:var(--nomatch)">${N-matchCnt}</div><div class="stat-label">bases descartar</div></div>
+        <div class="stat-item"><div class="stat-value" style="color:var(--nomatch)">${S.N-matchCnt}</div><div class="stat-label">descartadas</div></div>
+        <div class="stat-item"><div class="stat-value">${pct(S.N ? matchCnt/S.N*100 : 0, 0)}</div><div class="stat-label">conservado (≈ 50 %)</div></div>
       </div>
-      <table class="qtable">
-        <thead><tr>
-          <th>#</th><th>Bit Alice</th><th>Base Alice</th><th>Base Bob</th><th>Bit Bob</th><th>Resultado</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
+      <table class="qtable"><thead><tr><th>#</th><th>Bit Alice</th><th>Base Alice</th><th>Base Bob</th><th>Bit Bob</th><th>Resultado</th></tr></thead><tbody>${rows}</tbody></table>
+      ${moreRows(S.N)}
     </div>
-    <div class="info-box">
-      <strong>Canal clásico público:</strong> Alice y Bob anuncian abiertamente sus listas de <em>bases</em> (⊕ / ⊗),
-      pero NUNCA revelan los bits medidos. Solo se conservan las posiciones donde ambos eligieron la misma base.
-      Esta información sobre bases no compromete la seguridad de la clave.
-    </div>`;
+    <div class="info-box"><strong>Por qué es seguro:</strong> Alice y Bob anuncian las <em>bases</em> (+ / ×), nunca los bits.
+      Cuando Eve las oye, los fotones ya han llegado y ya no puede volver a medirlos.</div>`;
 }
 
-// ── STEP 5: Key + QBER ────────────────────────
+// ── PASO 5: Estimación del QBER con una muestra ──
 function step5() {
-  const { aKey, bKey, keyErrs, qber, eveOn } = S;
-  const errCnt  = keyErrs.filter(Boolean).length;
-  const keyLen  = aKey.length;
-
-  const aKeyH = aKey.length
-    ? aKey.map((b)       => `<div class="key-bit kb-ok">${b}</div>`).join('')
-    : '<span style="color:var(--dim)">— sin bits —</span>';
-  const bKeyH = bKey.length
-    ? bKey.map((b,i)     => `<div class="key-bit ${keyErrs[i]?'kb-err':'kb-ok'}">${b}</div>`).join('')
-    : '<span style="color:var(--dim)">— sin bits —</span>';
-
-  // QBER visualization
-  const qberClass = qber >= 11 ? 'qber-danger' : qber > 5 ? 'qber-warn' : 'qber-safe';
-  const barColor  = qber >= 11 ? 'var(--eve)' : qber > 5 ? '#ffaa00' : 'var(--alice)';
-  const barW      = Math.min(qber / 30 * 100, 100);
-
+  const { sample, aBits, bBits, sifted } = S;
+  const m = sample.length;
+  const rows = (S.showAll ? sample : sample.slice(0, ROWS_SHOWN)).map(i => {
+    const err = aBits[i] !== bBits[i];
+    return `<tr><td class="pos">${i+1}</td><td>${bitHtml(aBits[i])}</td><td>${bitHtml(bBits[i])}</td>
+      <td class="${err ? 'td-error' : 'td-match'}">${err ? '<span style="color:var(--eve)">✗ error</span>' : '<span style="color:var(--match)">✓ igual</span>'}</td></tr>`;
+  }).join('');
+  const exp = expectedQber() * 100;
+  const qberClass = S.qber >= QBER_MAX ? 'qber-danger' : S.qber > 5 ? 'qber-warn' : 'qber-safe';
+  const barColor = S.qber >= QBER_MAX ? 'var(--eve)' : S.qber > 5 ? '#ffaa00' : 'var(--alice)';
+  const sc = (v) => Math.min(v / 40 * 100, 100); // escala 0–40 %
   let banner;
-  if (!eveOn) {
-    banner = `<div class="banner ok">✅ Canal limpio — QBER = 0%. No se detectó ninguna intercepción. La clave de ${keyLen} bits puede usarse para comunicación cifrada segura (por ejemplo, con cifrado de Vernam).</div>`;
-  } else if (qber < 11) {
-    banner = `<div class="banner warn">⚠️ Eve estuvo presente, pero con solo ${keyLen} bits de muestra el QBER (${qber.toFixed(1)}%) quedó por debajo del umbral del 11%. En un protocolo real se requeriría más muestra estadística para decidir con confianza.</div>`;
-  } else {
-    banner = `<div class="banner danger">🚨 CLAVE COMPROMETIDA — QBER = ${qber.toFixed(1)}% supera el umbral del 11%. La presencia de Eve fue detectada. Se aborta el protocolo y se descarta la clave. Se requiere un nuevo canal seguro para reiniciar.</div>`;
-  }
-
+  if (!m) banner = `<div class="banner warn">⚠️ No quedan bits cribados para estimar el QBER. Aumenta N.</div>`;
+  else if (S.qberLo > QBER_MAX) banner = `<div class="banner danger">🚨 <b>Se aborta:</b> QBER = ${pct(S.qber)}, con un intervalo del 95 % de [${pct(S.qberLo)}, ${pct(S.qberHi)}], claramente por encima del ${QBER_MAX} %. Hay demasiada información filtrada y la clave se descarta.</div>`;
+  else if (S.qber > QBER_MAX) banner = `<div class="banner danger">🚨 <b>Se aborta:</b> QBER = ${pct(S.qber)} supera el ${QBER_MAX} %. Intervalo del 95 %: [${pct(S.qberLo)}, ${pct(S.qberHi)}].</div>`;
+  else if (S.qberHi > QBER_MAX) banner = `<div class="banner warn">⚠️ QBER medido = ${pct(S.qber)}, pero con solo ${m} bits de muestra el intervalo del 95 % llega hasta ${pct(S.qberHi)}. <b>No se puede descartar a Eve.</b> Un protocolo real usaría miles de bits. Prueba con N mayor.</div>`;
+  else banner = `<div class="banner ok">✅ QBER = ${pct(S.qber)}, intervalo del 95 % [${pct(S.qberLo)}, ${pct(S.qberHi)}], por debajo del ${QBER_MAX} %. Se puede continuar.</div>`;
+  const undetected = S.eveOn ? Math.pow(1 - 0.25 * S.eveFrac, m) : null;
   return `
     <div class="card gold-c">
-      <div class="card-title">🔑 Clave Extraída (${keyLen} bits)</div>
-      <div style="margin-bottom:14px;">
-        <div style="color:var(--alice);font-size:.8rem;margin-bottom:4px;">Clave de Alice</div>
-        <div class="key-row">${aKeyH}</div>
-      </div>
-      <div style="margin-bottom:6px;">
-        <div style="color:var(--bob);font-size:.8rem;margin-bottom:4px;">Clave de Bob ${eveOn && errCnt>0?`<span style="color:var(--eve);font-size:.75rem">(${errCnt} error${errCnt>1?'es':''}  resaltado${errCnt>1?'s':''})</span>`:''}</div>
-        <div class="key-row">${bKeyH}</div>
-      </div>
-
+      <div class="card-title">🎯 Muestra pública: ${m} de ${sifted.length} bits cribados (${Math.round(S.sampleFrac*100)} %)</div>
+      <table class="qtable"><thead><tr><th>#</th><th>Bit Alice</th><th>Bit Bob</th><th>Comparación</th></tr></thead><tbody>${rows || '<tr><td colspan="4">—</td></tr>'}</tbody></table>
+      ${moreRows(m)}
       <div class="qber-wrap">
-        <div style="color:var(--dim);font-size:.82rem;">Tasa de Error Cuántico · QBER</div>
-        <div class="qber-val ${qberClass}">${eveOn ? qber.toFixed(1)+'%' : '0.0%'}</div>
-        <div class="qber-bar">
-          <div class="qber-fill" style="width:${eveOn?barW:0}%;background:${barColor};"></div>
+        <div style="color:var(--dim);font-size:.82rem;">Tasa de error cuántico (QBER) estimada</div>
+        <div class="qber-val ${qberClass}">${pct(S.qber)}</div>
+        <div class="qber-bar" style="width:320px">
+          <div class="qber-fill" style="width:${sc(S.qber)}%;background:${barColor};"></div>
+          <span class="ci" style="left:${sc(S.qberLo)}%;width:${Math.max(0.5, sc(S.qberHi) - sc(S.qberLo))}%" title="Intervalo de confianza del 95 %"></span>
+          <span class="thr" style="left:${sc(QBER_MAX)}%" title="Umbral ${QBER_MAX} %"></span>
         </div>
-        <div style="font-size:.75rem;color:var(--dim);">Umbral de seguridad estándar: 11%</div>
+        <div style="font-size:.75rem;color:var(--dim);" class="mono">
+          ${S.sampleErrs} errores en ${m} bits · IC 95 %: ${pct(S.qberLo)} – ${pct(S.qberHi)} · umbral ${QBER_MAX} % (línea blanca) · escala 0–40 %<br>
+          QBER esperado con estos ajustes: <b>${pct(exp)}</b> ${S.eveOn ? `(Eve: 25 % × ${Math.round(S.eveFrac*100)} %${S.noise ? ' + ruido' : ''})` : S.noise ? '(solo ruido)' : '(canal ideal)'}
+        </div>
       </div>
     </div>
-
     ${banner}
-
-    <div class="info-box">
-      <strong>¿Por qué el QBER delata a Eve?</strong><br>
-      Cuando Eve mide con la base incorrecta (~50% de las veces), el fotón re-emitido colapsa en un estado
-      erróneo para Alice/Bob. Esto introduce un error en ~25% de los bits que Alice y Bob
-      conservarían (posiciones de base coincidente). Este 25% de QBER es intrínseco: Eve no puede
-      bajar ese valor sin tener información perfecta de las bases de Alice, lo cual es imposible antes
-      de la discusión pública. Por eso la Mecánica Cuántica garantiza la seguridad del canal.
-    </div>`;
+    <div class="info-box"><strong>Por qué se sacrifica una muestra:</strong> para medir el error, Alice y Bob tienen que comparar bits en público, y esos bits dejan de ser secretos.
+      Por eso se elige una muestra al azar, se compara y <b>se descarta</b>. Comparar la clave entera la revelaría por completo.
+      ${undetected !== null ? `<br>Con Eve activa, la probabilidad de que una muestra de ${m} bits <b>no muestre ningún error</b> es (1 − 0,25 × ${num(S.eveFrac,2)})<sup>${m}</sup> = <b>${undetected < 1e-4 ? undetected.toExponential(1).replace('.', ',') : num(undetected, 4)}</b>.` : ''}
+      <br>El umbral del ${QBER_MAX} % es el límite de seguridad de BB84 (Shor–Preskill): por debajo, la corrección de errores y la amplificación de privacidad aún pueden dejar una clave secreta.</div>`;
 }
 
-// ── Legend ────────────────────────────────────
+// ── PASO 6: Clave final ───────────────────────
+function step6() {
+  const { aKey, bKey, keyErrs } = S;
+  const aborted = !S.sample.length || S.qber > QBER_MAX;
+  const errCnt = keyErrs.filter(Boolean).length;
+  const showA = S.showAll ? aKey : aKey.slice(0, 48), showB = S.showAll ? bKey : bKey.slice(0, 48);
+  const aKeyH = showA.length ? showA.map(b => `<div class="key-bit kb-ok">${b}</div>`).join('') : '<span style="color:var(--dim)">— sin bits —</span>';
+  const bKeyH = showB.length ? showB.map((b,i) => `<div class="key-bit ${keyErrs[i]?'kb-err':'kb-ok'}">${b}</div>`).join('') : '<span style="color:var(--dim)">— sin bits —</span>';
+  const more = aKey.length > 48 ? `<div class="more-rows">${S.showAll ? 'Clave completa' : `Primeros 48 de ${aKey.length} bits`}<button class="btn btn-nav" onclick="toggleRows()">${S.showAll ? 'Ver menos' : 'Ver todos'}</button></div>` : '';
+  const banner = aborted
+    ? `<div class="banner danger">🚫 <b>Protocolo abortado</b> en el paso 5 (QBER ${pct(S.qber)} &gt; ${QBER_MAX} %). Alice y Bob tiran estos bits y vuelven a empezar, quizá por otro canal.</div>`
+    : `<div class="banner ${errCnt ? 'warn' : 'ok'}">${errCnt
+        ? `🔧 Quedan <b>${errCnt}</b> diferencias entre las dos claves (${pct(errCnt / aKey.length * 100)}). Alice y Bob <b>no saben dónde están</b>: las encuentran y corrigen con la <b>reconciliación</b> (p. ej. el protocolo Cascade) y luego reducen lo que Eve pudiera saber con la <b>amplificación de privacidad</b> (funciones hash).`
+        : `✅ Las dos claves coinciden: ${aKey.length} bits listos para la corrección de errores y la amplificación de privacidad, y después para cifrar con el cifrado de Vernam (one-time pad).`}</div>`;
+  return `
+    <div class="card gold-c">
+      <div class="card-title">🔑 Clave restante: ${aKey.length} bits (${S.sifted.length} cribados − ${S.sample.length} de la muestra)</div>
+      <div style="margin-bottom:14px;"><div style="color:var(--alice);font-size:.8rem;margin-bottom:4px;">Clave de Alice</div><div class="key-row">${aKeyH}</div></div>
+      <div style="margin-bottom:6px;"><div style="color:var(--bob);font-size:.8rem;margin-bottom:4px;">Clave de Bob ${errCnt ? `<span style="color:var(--eve);font-size:.75rem">(diferencias resaltadas: Alice y Bob aún no las conocen)</span>` : ''}</div><div class="key-row">${bKeyH}</div></div>
+      ${more}
+      <div class="stat-row" style="margin-top:10px">
+        <div class="stat-item"><div class="stat-value">${S.N}</div><div class="stat-label">fotones enviados</div></div>
+        <div class="stat-item"><div class="stat-value">${S.sifted.length}</div><div class="stat-label">cribados</div></div>
+        <div class="stat-item"><div class="stat-value" style="color:var(--gold)">${S.sample.length}</div><div class="stat-label">sacrificados</div></div>
+        <div class="stat-item"><div class="stat-value" style="color:var(--alice)">${aKey.length}</div><div class="stat-label">clave bruta</div></div>
+      </div>
+    </div>
+    ${banner}
+    <div class="info-box"><strong>Resumen:</strong> de cada 4 fotones queda en promedio 1 bit de clave: la mitad se pierde en el cribado y parte del resto en la muestra.
+      La seguridad no depende de lo difícil que sea un cálculo (como en RSA), sino de las leyes de la física: medir perturba.</div>`;
+}
+
+// ── Leyenda ────────────────────────────────────
 function legendHtml() {
   return `<div class="legend">
-    <div class="leg-item"><span class="ph ph-v">↕</span> Base ⊕, Bit 0</div>
-    <div class="leg-item"><span class="ph ph-h">↔</span> Base ⊕, Bit 1</div>
-    <div class="leg-item"><span class="ph ph-d0">↗</span> Base ⊗, Bit 0</div>
-    <div class="leg-item"><span class="ph ph-d1">↘</span> Base ⊗, Bit 1</div>
-    <div class="leg-item"><span class="bit-b b0">0</span> Bit 0 (cian)</div>
-    <div class="leg-item"><span class="bit-b b1">1</span> Bit 1 (magenta)</div>
+    <div class="leg-item">${phHtml(0,'+')} Base +, bit 0 (H)</div>
+    <div class="leg-item">${phHtml(1,'+')} Base +, bit 1 (V)</div>
+    <div class="leg-item">${phHtml(0,'x')} Base ×, bit 0 (45°)</div>
+    <div class="leg-item">${phHtml(1,'x')} Base ×, bit 1 (135°)</div>
+    <div class="leg-item">${bitHtml(0)} Bit 0</div>
+    <div class="leg-item">${bitHtml(1)} Bit 1</div>
   </div>`;
 }
 
-// ── Starfield ─────────────────────────────────
+// ── Fondo de estrellas ─────────────────────────
 (function makeStars() {
   const el = document.getElementById('stars');
   for (let i=0; i<80; i++) {
@@ -1236,10 +1232,18 @@ function legendHtml() {
   }
 })();
 
-// ── Init ──────────────────────────────────────
+// ── Inicio ─────────────────────────────────────
+['setN','setEve','setNoise','setSample'].forEach(id => document.getElementById(id).addEventListener('change', onSettings));
+['setEve','setNoise'].forEach(id => document.getElementById(id).addEventListener('input', readSettings));
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input,select,textarea')) return;
+  if (e.key === 'ArrowRight') nextStep(); else if (e.key === 'ArrowLeft') prevStep();
+});
+readSettings();
 simulate();
 render();
 </script>
+<p class="footer-note">Usa las flechas ← → del teclado para cambiar de paso · <a href="original.html">Versión original de esta animación</a></p>
 <script src="../../shared/nav.js" data-pos="top-left"></script>
 </body>
 </html>

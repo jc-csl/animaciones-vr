@@ -1,675 +1,331 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quantum State Visualization</title>
-    <!-- Carga Three.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/110/three.min.js"></script>
-    <!-- Configuración de KaTeX para renderizado matemático más rápido -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/contrib/auto-render.min.js"></script>
+    <title>Qubit — Esfera de Bloch</title>
+    <meta name="description" content="Superposición de un qubit en la esfera de Bloch: estados, puertas cuánticas y medición.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E⚛️%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <link rel="stylesheet" href="../../shared/quantum.css">
+    <script src="../../shared/bloch-kit.js"></script>
+    <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+    </script>
     <style>
-        body { 
-            margin: 0; 
-            overflow: hidden; 
-            background-color: #090a1a;
-            color: white;
-            font-family: Arial, sans-serif;
-        }
-        #loading {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background-color: rgba(0,0,0,0.7);
-            color: white;
-            padding: 20px;
-            border-radius: 10px;
-            z-index: 1000;
-        }
-        #info {
-            position: absolute;
-            bottom: 20px;
-            left: 20px;
-            background: rgba(0,0,0,0.7);
-            padding: 15px;
-            border-radius: 10px;
-            max-width: 400px;
-            font-size: 14px;
-            line-height: 1.5;
-        }
-        #probabilities {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            background: rgba(0,0,0,0.7);
-            padding: 15px;
-            border-radius: 10px;
-            width: 350px;
-            font-size: 16px;
-        }
-        .prob-bar {
-            height: 20px;
-            width: 100%;
-            background-color: #333;
-            margin: 10px 0;
-            border-radius: 5px;
-            overflow: hidden;
-        }
-        #prob0-fill {
-            height: 100%;
-            background-color: #3498db;
-            width: 50%;
-        }
-        #prob1-fill {
-            height: 100%;
-            background-color: #e74c3c;
-            width: 50%;
-        }
-        .title {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            font-size: 24px;
-            font-weight: bold;
-        }
-        #equation-container {
-            position: absolute;
-            top: 70px;
-            left: 20px;
-            background: rgba(0,0,0,0.7);
-            padding: 15px 20px;
-            border-radius: 10px;
-            max-width: 800px;
-            width: auto;
-            z-index: 100;
-        }
-        #state-equation {
-            font-size: 24px;
-            margin-bottom: 5px;
-            white-space: nowrap;
-            line-height: 1.5;
-        }
-        /* Estilizar KaTeX para que se vea más grande */
-        .katex { 
-            font-size: 1.3em !important; 
-        }
-        /* Esconder debug */
-        #debug {
-            display: none;
-        }
-        #animation-controls {
-            position: absolute;
-            bottom: 20px;
-            right: 20px;
-            background: rgba(0,0,0,0.7);
-            padding: 15px;
-            border-radius: 10px;
-            text-align: center;
-            font-size: 14px;
-        }
-        #animation-controls button {
-            margin: 5px;
-            padding: 10px 20px;
-            font-size: 16px;
-            cursor: pointer;
-            background-color: #3498db;
-            color: white;
-            border: none;
-            border-radius: 5px;
-            transition: background-color 0.3s;
-        }
-        #animation-controls button:hover {
-            background-color: #2980b9;
-        }
-        #animation-controls input[type="range"] {
-            width: 150px;
-            vertical-align: middle;
-        }
+        #controls { top: 52px; left: 14px; width: 320px; max-height: calc(100vh - 66px); }
+        #readout { top: 52px; right: 14px; width: 360px; max-height: calc(100vh - 66px); }
+        #help { bottom: 14px; right: 14px; width: 360px; max-height: 42vh; }
+        #gate-info { min-height: 18px; }
+        .hist { margin-top: 8px; }
+        @media (max-width: 1180px) { #help { display: none; } }
+        @media (max-width: 900px) { #help { display: block; } }
     </style>
 </head>
 <body>
-    <div id="loading">Loading Bloch Sphere visualization...</div>
-    <div id="debug" style="display:none;"></div>
-    
-    <div class="title">Quantum State Visualization</div>
-    
-    <div id="equation-container">
-        <div id="state-equation">|\psi\rangle = |0\rangle</div>
-    </div>
-    
-    <div id="probabilities">
-        <div>Probability |0⟩: <span id="prob0">100%</span></div>
-        <div class="prob-bar"><div id="prob0-fill"></div></div>
-        <div>Probability |1⟩: <span id="prob1">0%</span></div>
-        <div class="prob-bar"><div id="prob1-fill"></div></div>
-    </div>
-    
-    <div id="info">
-        <strong>Quantum Superposition:</strong> A qubit exists in a superposition of states until measured.
-        <br><br>
-        <strong>Interaction:</strong> Move your mouse over the sphere to change the quantum state.
-    </div>
+    <header class="top">
+        <h1>Qubit · Esfera de Bloch</h1>
+        <p>Cualquier estado puro de un qubit es un punto de la superficie de la esfera</p>
+    </header>
 
-    <div id="animation-controls">
-        <button id="playPauseBtn" onclick="toggleAnimation()">▶️ Play Auto-Animation</button>
-        <button id="resetBtn" onclick="resetAnimation()">🔄 Reset</button>
-        <br>
-        <label>Speed: <input type="range" id="speedSlider" min="0.1" max="5" step="0.1" value="1"></label>
-        <span id="speedValue">1.0x</span>
-    </div>
+    <div id="scene" aria-label="Esfera de Bloch interactiva en 3D"></div>
 
-    <script>
-        // Función segura para actualizar ecuaciones
-        function updateEquation(elementId, equation) {
-            try {
-                const element = document.getElementById(elementId);
-                if (element) {
-                    katex.render(equation, element, {
-                        throwOnError: false,
-                        displayMode: true
-                    });
-                }
-            } catch (err) {
-                console.error('Error al renderizar la ecuación:', err);
-            }
+    <aside id="readout" class="panel" aria-live="polite">
+        <h2>Estado</h2>
+        <div id="eq" class="eq"></div>
+        <div id="eq-general" class="small"></div>
+        <h2>Probabilidades al medir en la base {|0⟩, |1⟩}</h2>
+        <div class="prob"><span class="k">P(0)</span><div class="bar"><i id="p0bar" style="background:var(--p0)"></i></div><span class="v" id="p0">100,00 %</span></div>
+        <div class="prob"><span class="k">P(1)</span><div class="bar"><i id="p1bar" style="background:var(--p1)"></i></div><span class="v" id="p1">0,00 %</span></div>
+        <p class="small">P(0) = cos²(θ/2) · P(1) = sin²(θ/2)</p>
+        <h2>Coordenadas</h2>
+        <dl class="kv">
+            <dt>θ</dt><dd id="th">0°</dd><dt>φ</dt><dd id="ph">0°</dd>
+            <dt class="x">x</dt><dd id="cx">0</dd><dt class="y">y</dt><dd id="cy">0</dd>
+            <dt class="z">z</dt><dd id="cz">1</dd><dt></dt><dd></dd>
+        </dl>
+    </aside>
+
+    <aside id="controls" class="panel">
+        <h2>Elegir el estado</h2>
+        <div class="slider"><label for="theta">θ</label><input id="theta" type="range" min="0" max="180" step="1" value="0"><output id="theta-o">0°</output></div>
+        <div class="slider"><label for="phi">φ</label><input id="phi" type="range" min="0" max="359" step="1" value="0"><output id="phi-o">0°</output></div>
+        <div class="grid g3" role="group" aria-label="Estados de referencia">
+            <button class="btn math" data-preset="0">|0⟩</button>
+            <button class="btn math" data-preset="1">|1⟩</button>
+            <button class="btn math" data-preset="+">|+⟩</button>
+            <button class="btn math" data-preset="-">|−⟩</button>
+            <button class="btn math" data-preset="+i">|+i⟩</button>
+            <button class="btn math" data-preset="-i">|−i⟩</button>
+        </div>
+        <p class="hint">También puedes hacer clic sobre la esfera. Arrastra para girar la vista.</p>
+
+        <h2>Puertas cuánticas</h2>
+        <div class="grid g4" role="group" aria-label="Puertas cuánticas">
+            <button class="btn math" data-gate="X">X</button>
+            <button class="btn math" data-gate="Y">Y</button>
+            <button class="btn math" data-gate="Z">Z</button>
+            <button class="btn math" data-gate="H">H</button>
+            <button class="btn math" data-gate="S">S</button>
+            <button class="btn math" data-gate="Sdg">S†</button>
+            <button class="btn math" data-gate="T">T</button>
+            <button class="btn math" data-gate="Tdg">T†</button>
+        </div>
+        <div id="gate-info" class="hint">Cada puerta es una rotación de la esfera.</div>
+        <div class="row"><label class="check"><input id="trail" type="checkbox" checked> Dibujar trayectoria</label>
+            <button class="btn" id="clear-trail">Borrar</button></div>
+
+        <h2>Medición</h2>
+        <div class="row">
+            <button class="btn accent" id="measure1">Medir 1 vez</button>
+            <button class="btn" id="undo" disabled>↩ Estado anterior</button>
+        </div>
+        <div class="row">
+            <button class="btn primary" id="measureN">Medir N copias</button>
+            <label class="small">N = <select id="nsel"><option>10</option><option selected>100</option><option>1000</option><option>10000</option></select></label>
+        </div>
+        <div id="meas-out" class="result" hidden></div>
+
+        <h2>Vista</h2>
+        <div class="row">
+            <label class="check"><input id="angles" type="checkbox" checked> Arcos θ y φ</label>
+            <label class="check"><input id="spin" type="checkbox"> Girar sola</label>
+            <button class="btn" id="view">Vista inicial</button>
+        </div>
+    </aside>
+
+    <aside id="help" class="panel">
+        <details class="help" open>
+            <summary>Cómo leer la esfera</summary>
+            <p>Un qubit es <b>|ψ⟩ = cos(θ/2)|0⟩ + e<sup>iφ</sup> sin(θ/2)|1⟩</b>. θ (0–180°) es la latitud medida desde |0⟩ y φ (0–360°) la fase relativa, el giro alrededor del eje z.</p>
+            <p>Los <b>polos</b> son |0⟩ y |1⟩. En el <b>ecuador</b> están las superposiciones al 50 %, que solo se diferencian en la fase: |+⟩, |−⟩, |+i⟩ y |−i⟩.</p>
+            <p>Dos estados <b>ortogonales</b> están en puntos <b>opuestos</b> de la esfera. La fase global no se ve ni se puede medir, por eso no aparece.</p>
+            <p>Ejes dextrógiros (regla de la mano derecha): <span class="x">x</span>, <span class="y">y</span> y <span class="z">z</span>. Al aumentar φ, el estado gira de x hacia y.</p>
+            <p class="small">¿Buscas la animación anterior? <a href="original.html">Versión original</a></p>
+        </details>
+    </aside>
+
+    <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const K = window.BlochKit;
+    const K3 = K.three(THREE);
+    const $ = (id) => document.getElementById(id);
+    const reduced = K.prefersReducedMotion();
+    const fmtNum = (v, d) => { const r = Math.round(v * 10 ** d) / 10 ** d; return (r === 0 ? 0 : r).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }); }; // sin «-0»
+    const deg = (r) => r * 180 / Math.PI;
+
+    // ───────── Escena
+    const host = $('scene');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    host.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    const HOME = new THREE.Vector3(2.3, 1.45, 5.0); // x (física) hacia el observador, y a la derecha, z arriba
+    camera.position.copy(HOME);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.enablePan = false;
+    controls.minDistance = 2.5; controls.maxDistance = 9;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.6));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(3, 4, 5); scene.add(dl);
+
+    const bloch = K3.createBlochSphere({ tint: 0x6aa8ff });
+    scene.add(bloch.group);
+
+    function resize() {
+        const w = host.clientWidth, h = host.clientHeight;
+        renderer.setSize(w, h, false);
+        renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+    }
+    new ResizeObserver(resize).observe(host);
+    resize();
+
+    // ───────── Estado (fuente de verdad: amplitudes complejas)
+    let state = K.stateFromAngles(0, 0);
+    let before = null; // estado antes de una medida (para deshacer)
+    let anim = null;   // animación en curso
+
+    let lastTeX = '';
+    function render() {
+        const r = K.blochFromState(state);
+        bloch.setVector(r);
+        const { theta, phi } = K.anglesFromBloch(r);
+        const tex = K.stateTeX(state);
+        if (tex !== lastTeX) {
+            katex.render(tex, $('eq'), { displayMode: true, throwOnError: false });
+            lastTeX = tex;
         }
+        const exact = !tex.includes('\\approx');
+        $('eq-general').textContent = exact ? 'Expresión exacta (fase global eliminada).' : 'Valores redondeados a 3 decimales (≈).';
+        const p0 = K.abs2(state[0]), p1 = K.abs2(state[1]);
+        $('p0').textContent = fmtNum(p0 * 100, 2) + ' %'; $('p1').textContent = fmtNum(p1 * 100, 2) + ' %';
+        $('p0bar').style.width = (p0 * 100) + '%'; $('p1bar').style.width = (p1 * 100) + '%';
+        const pole = Math.sin(theta) < 1e-6;
+        $('th').textContent = `${fmtNum(deg(theta), 1)}° = ${fmtNum(theta, 3)} rad`;
+        $('ph').textContent = pole ? 'indefinida en el polo' : `${fmtNum(deg(phi), 1)}° = ${fmtNum(phi, 3)} rad`;
+        $('cx').textContent = fmtNum(r[0], 3); $('cy').textContent = fmtNum(r[1], 3); $('cz').textContent = fmtNum(r[2], 3);
+        if (!anim) {
+            $('theta').value = Math.round(deg(theta));
+            if (!pole) $('phi').value = Math.round(deg(phi)) % 360;
+            $('theta-o').textContent = $('theta').value + '°';
+            $('phi-o').textContent = $('phi').value + '°';
+        }
+    }
 
-        // Main initialization - Sin mensajes de debug visibles
-        window.addEventListener('load', function() {
-            setTimeout(function() {
-                try {
-                    // Scene variables
-                    let scene, camera, renderer;
-                    let sphere, stateLine, statePoint;
-                    let raycaster = new THREE.Raycaster();
-                    let mouse = new THREE.Vector2();
-                    let theta = 0, phi = 0; // Start at |0⟩ state
-                    let isAnimating = false;
-                    let animationTime = 0;
-                    let animationSpeed = 1.0;
-                    let mouseControlActive = false;
-                    
-                    // Initialize the scene
-                    function init() {
-                        // Create scene
-                        scene = new THREE.Scene();
-                        scene.background = new THREE.Color(0x090a1a);
-                        
-                        // Create camera
-                        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-                        camera.position.z = 2.5;
-                        
-                        // Create renderer
-                        renderer = new THREE.WebGLRenderer({ antialias: true });
-                        renderer.setPixelRatio(window.devicePixelRatio);
-                        renderer.setSize(window.innerWidth, window.innerHeight);
-                        document.body.appendChild(renderer.domElement);
-                        
-                        // Add lights
-                        const ambientLight = new THREE.AmbientLight(0x404040, 1);
-                        scene.add(ambientLight);
-                        
-                        const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-                        directionalLight.position.set(1, 1, 1).normalize();
-                        scene.add(directionalLight);
-                        
-                        createBlochSphere();
-                        
-                        // Event listeners
-                        window.addEventListener('resize', onWindowResize);
-                        window.addEventListener('mousemove', onMouseMove);
-                        
-                        // Hide loading message
-                        document.getElementById('loading').style.display = 'none';
-                        
-                        // Animate
-                        animate();
-                    }
-                    
-                    // Create the Bloch sphere and its components
-                    function createBlochSphere() {
-                        // Create the main sphere
-                        const geometry = new THREE.SphereGeometry(1, 32, 32);
-                        const material = new THREE.MeshPhongMaterial({
-                            color: 0xffffff,
-                            transparent: true,
-                            opacity: 0.15,
-                            side: THREE.DoubleSide
-                        });
-                        sphere = new THREE.Mesh(geometry, material);
-                        scene.add(sphere);
-                        
-                        // Create wireframe sphere for better visibility
-                        const wireframeMaterial = new THREE.MeshBasicMaterial({
-                            color: 0x4444ff,
-                            wireframe: true,
-                            transparent: true,
-                            opacity: 0.1
-                        });
-                        const wireframe = new THREE.Mesh(geometry, wireframeMaterial);
-                        scene.add(wireframe);
-                        
-                        // Create equator
-                        const equatorPoints = [];
-                        for (let i = 0; i <= 64; i++) {
-                            const phi = Math.PI * 2 * i / 64;
-                            equatorPoints.push(new THREE.Vector3(
-                                Math.cos(phi),
-                                0,
-                                Math.sin(phi)
-                            ));
-                        }
-                        
-                        const equator = new THREE.Line(
-                            new THREE.BufferGeometry().setFromPoints(equatorPoints),
-                            new THREE.LineBasicMaterial({ color: 0x6a7a94, linewidth: 2 })
-                        );
-                        scene.add(equator);
-                        
-                        // Create axes
-                        createAxes();
-                        
-                        // Create |0⟩ and |1⟩ basis states
-                        createBasisStates();
-                        
-                        // Create state vector
-                        createStateVector();
-                        
-                        // Set initial equation
-                        updateStateVector();
-                    }
-                    
-                    // Create the coordinate axes
-                    function createAxes() {
-                        // X axis (red)
-                        const xPoints = [new THREE.Vector3(-1.2, 0, 0), new THREE.Vector3(1.2, 0, 0)];
-                        const xAxis = new THREE.Line(
-                            new THREE.BufferGeometry().setFromPoints(xPoints),
-                            new THREE.LineBasicMaterial({ color: 0xff0000 })
-                        );
-                        scene.add(xAxis);
-                        
-                        // Y axis (green)
-                        const yPoints = [new THREE.Vector3(0, -1.2, 0), new THREE.Vector3(0, 1.2, 0)];
-                        const yAxis = new THREE.Line(
-                            new THREE.BufferGeometry().setFromPoints(yPoints),
-                            new THREE.LineBasicMaterial({ color: 0x00ff00 })
-                        );
-                        scene.add(yAxis);
-                        
-                        // Z axis (blue) - positioned higher to avoid overlap with |0⟩
-                        const zPoints = [new THREE.Vector3(0, 0, -1.2), new THREE.Vector3(0, 0, 1.4)];
-                        const zAxis = new THREE.Line(
-                            new THREE.BufferGeometry().setFromPoints(zPoints),
-                            new THREE.LineBasicMaterial({ color: 0x0000ff })
-                        );
-                        scene.add(zAxis);
-                        
-                        // Add axis labels (smaller size)
-                        createLabel("X", new THREE.Vector3(1.3, 0, 0), 0.35);
-                        createLabel("Z", new THREE.Vector3(0, 1.3, 0), 0.35);
-                        createLabel("Y", new THREE.Vector3(0, 0, 1.5), 0.35); // Raised Z-axis label
-                    }
-                    
-                    // Create label at position with specified scale
-                    function createLabel(text, position, scale = 0.5) {
-                        const canvas = document.createElement('canvas');
-                        const ctx = canvas.getContext('2d');
-                        canvas.width = 128;
-                        canvas.height = 128;
-                        
-                        ctx.font = "Bold 64px Arial";
-                        ctx.fillStyle = "white";
-                        ctx.textAlign = "center";
-                        ctx.textBaseline = "middle";
-                        ctx.fillText(text, 64, 64);
-                        
-                        const texture = new THREE.CanvasTexture(canvas);
-                        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
-                        sprite.position.copy(position);
-                        sprite.scale.set(scale, scale, 1);
-                        scene.add(sprite);
-                    }
-                    
-                    // Create basis states (|0⟩ and |1⟩)
-                    function createBasisStates() {
-                        // |0⟩ state at North pole
-                        const state0 = new THREE.Mesh(
-                            new THREE.SphereGeometry(0.08, 16, 16),
-                            new THREE.MeshPhongMaterial({ 
-                                color: 0x3498db,
-                                emissive: 0x3498db,
-                                emissiveIntensity: 0.5
-                            })
-                        );
-                        state0.position.set(0, 1, 0);
-                        scene.add(state0);
-                        
-                        // |1⟩ state at South pole
-                        const state1 = new THREE.Mesh(
-                            new THREE.SphereGeometry(0.08, 16, 16),
-                            new THREE.MeshPhongMaterial({ 
-                                color: 0xe74c3c,
-                                emissive: 0xe74c3c,
-                                emissiveIntensity: 0.5
-                            })
-                        );
-                        state1.position.set(0, -1, 0);
-                        scene.add(state1);
-                        
-                        // Add labels for states (slightly smaller)
-                        createStateLabel("|0⟩", new THREE.Vector3(0, 1.2, 0), "0", 0.7);
-                        createStateLabel("|1⟩", new THREE.Vector3(0, -1.2, 0), "1", 0.7);
-                    }
-                    
-                    // Create state label with scale
-                    function createStateLabel(text, position, type, scale = 0.8) {
-                        const canvas = document.createElement('canvas');
-                        const ctx = canvas.getContext('2d');
-                        canvas.width = 256;
-                        canvas.height = 128;
-                        
-                        ctx.fillStyle = "rgba(0,0,0,0)";
-                        ctx.fillRect(0, 0, canvas.width, canvas.height);
-                        
-                        ctx.shadowBlur = 15;
-                        ctx.shadowColor = type === "0" ? "#3498db" : "#e74c3c";
-                        
-                        ctx.font = "Bold 80px Arial";
-                        ctx.fillStyle = "white";
-                        ctx.textAlign = "center";
-                        ctx.textBaseline = "middle";
-                        ctx.fillText(text, 128, 64);
-                        
-                        const texture = new THREE.CanvasTexture(canvas);
-                        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ 
-                            map: texture,
-                            transparent: true
-                        }));
-                        sprite.position.copy(position);
-                        sprite.scale.set(scale, scale * 0.5, 1);
-                        scene.add(sprite);
-                    }
-                    
-                    // Create state vector
-                    function createStateVector() {
-                        // Initial vector points to |0⟩ state
-                        const statePoints = [
-                            new THREE.Vector3(0, 0, 0),
-                            new THREE.Vector3(0, 1, 0) // Initial position at |0⟩
-                        ];
-                        
-                        const stateGeometry = new THREE.BufferGeometry().setFromPoints(statePoints);
-                        const stateMaterial = new THREE.LineBasicMaterial({ 
-                            color: 0xffff00,
-                            linewidth: 3
-                        });
-                        
-                        stateLine = new THREE.Line(stateGeometry, stateMaterial);
-                        scene.add(stateLine);
-                        
-                        // Create point at the end of vector
-                        statePoint = new THREE.Mesh(
-                            new THREE.SphereGeometry(0.05, 16, 16),
-                            new THREE.MeshPhongMaterial({ 
-                                color: 0xffff00,
-                                emissive: 0xffff00,
-                                emissiveIntensity: 0.5
-                            })
-                        );
-                        statePoint.position.set(0, 1, 0);  // Initial position at |0⟩
-                        scene.add(statePoint);
-                    }
-                    
-                    // Format coefficient with square root when appropriate
-                    function formatCoefficient(value) {
-                        // Special cases
-                        if (Math.abs(value) < 0.01) return "0";
-                        if (Math.abs(value - 1) < 0.01) return "1";
-                        if (Math.abs(value + 1) < 0.01) return "-1";
-                        
-                        // Check if value is approximately a square root
-                        for (let i = 1; i <= 10; i++) {
-                            for (let j = 1; j <= 10; j++) {
-                                const sqrt = Math.sqrt(i/j);
-                                if (Math.abs(value - sqrt) < 0.01) {
-                                    if (i === 1) {
-                                        return "\\frac{1}{\\sqrt{" + j + "}}";
-                                    } else if (j === 1) {
-                                        return "\\sqrt{" + i + "}";
-                                    } else {
-                                        return "\\frac{\\sqrt{" + i + "}}{\\sqrt{" + j + "}}";
-                                    }
-                                }
-                            }
-                        }
-                        
-                        // Fall back to decimal representation
-                        return value.toFixed(2);
-                    }
-                    
-                    // Update state vector based on theta and phi angles
-                    function updateStateVector() {
-                        const x = Math.sin(theta) * Math.cos(phi);
-                        const z = Math.sin(theta) * Math.sin(phi);
-                        const y = Math.cos(theta);
-                        
-                        // Update state line
-                        const statePoints = [
-                            new THREE.Vector3(0, 0, 0),
-                            new THREE.Vector3(x, y, z)
-                        ];
-                        
-                        if (stateLine && stateLine.geometry) {
-                            stateLine.geometry.dispose();
-                            stateLine.geometry = new THREE.BufferGeometry().setFromPoints(statePoints);
-                        }
-                        
-                        // Update state point
-                        if (statePoint) {
-                            statePoint.position.set(x, y, z);
-                        }
-                        
-                        // Update probabilities
-                        const prob0 = Math.pow(Math.cos(theta/2), 2);
-                        const prob1 = Math.pow(Math.sin(theta/2), 2);
-                        
-                        document.getElementById('prob0').textContent = (prob0 * 100).toFixed(1) + '%';
-                        document.getElementById('prob1').textContent = (prob1 * 100).toFixed(1) + '%';
-                        document.getElementById('prob0-fill').style.width = (prob0 * 100) + '%';
-                        document.getElementById('prob1-fill').style.width = (prob1 * 100) + '%';
-                        
-                        // Update equation with square root notation
-                        const cosVal = Math.cos(theta/2);
-                        const sinVal = Math.sin(theta/2);
-                        
-                        let equation = "|\\psi\\rangle = ";
-                        
-                        // Add |0⟩ term
-                        if (Math.abs(cosVal) < 0.01) {
-                            // Skip if effectively zero
-                        } else {
-                            equation += formatCoefficient(cosVal) + "|0\\rangle";
-                        }
-                        
-                        // Add |1⟩ term
-                        if (Math.abs(sinVal) > 0.01) {
-                            const phaseVal = phi;
-                            
-                            if (Math.abs(cosVal) > 0.01) {
-                                equation += " + ";
-                            }
-                            
-                            // Phase factor
-                            if (Math.abs(phaseVal) < 0.01) {
-                                equation += formatCoefficient(sinVal) + "|1\\rangle";
-                            } else {
-                                // Find fraction representation of phase/π
-                                const phasePiFraction = formatPhaseFraction(phaseVal);
-                                equation += formatCoefficient(sinVal) + "e^{i" + phasePiFraction + "}|1\\rangle";
-                            }
-                        }
-                        
-                        // Special case: both coefficients are zero (shouldn't happen in practice)
-                        if (Math.abs(cosVal) < 0.01 && Math.abs(sinVal) < 0.01) {
-                            equation += "0|0\\rangle + 0|1\\rangle";
-                        }
-                        
-                        // Update the equation display con KaTeX
-                        updateEquation("state-equation", equation);
-                    }
-                    
-                    // Format phase as fraction of π when appropriate
-                    function formatPhaseFraction(phase) {
-                        // Normalize phase to 0-2π
-                        while (phase < 0) phase += 2 * Math.PI;
-                        while (phase > 2 * Math.PI) phase -= 2 * Math.PI;
-                        
-                        const piRatio = phase / Math.PI;
-                        
-                        // Check for common fractions of π
-                        const fractions = [
-                            { num: 0, den: 1, maxDiff: 0.05 },  // 0
-                            { num: 1, den: 4, maxDiff: 0.05 },  // π/4
-                            { num: 1, den: 3, maxDiff: 0.05 },  // π/3
-                            { num: 1, den: 2, maxDiff: 0.05 },  // π/2
-                            { num: 2, den: 3, maxDiff: 0.05 },  // 2π/3
-                            { num: 3, den: 4, maxDiff: 0.05 },  // 3π/4
-                            { num: 1, den: 1, maxDiff: 0.05 },  // π
-                            { num: 5, den: 4, maxDiff: 0.05 },  // 5π/4
-                            { num: 4, den: 3, maxDiff: 0.05 },  // 4π/3
-                            { num: 3, den: 2, maxDiff: 0.05 },  // 3π/2
-                            { num: 5, den: 3, maxDiff: 0.05 },  // 5π/3
-                            { num: 7, den: 4, maxDiff: 0.05 },  // 7π/4
-                            { num: 2, den: 1, maxDiff: 0.05 }   // 2π
-                        ];
-                        
-                        // Find the closest fraction
-                        for (const frac of fractions) {
-                            if (Math.abs(piRatio - frac.num/frac.den) < frac.maxDiff) {
-                                if (frac.num === 0) return "0";
-                                if (frac.num === frac.den) return "\\pi";
-                                if (frac.num === 2 && frac.den === 1) return "2\\pi";
-                                return "\\frac{" + frac.num + "\\pi}{" + frac.den + "}";
-                            }
-                        }
-                        
-                        // Default to showing in radians
-                        return phase.toFixed(2);
-                    }
-                    
-                    // Handle mouse movement
-                    function onMouseMove(event) {
-                        if (isAnimating) return; // Don't allow mouse control during animation
-                        
-                        mouseControlActive = true;
-                        
-                        // Get normalized device coordinates
-                        mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-                        mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-                        
-                        // Cast ray from camera
-                        raycaster.setFromCamera(mouse, camera);
-                        
-                        // Check for intersection with sphere
-                        const intersects = raycaster.intersectObject(sphere);
-                        
-                        if (intersects.length > 0) {
-                            // Get normalized point on sphere
-                            const point = new THREE.Vector3()
-                                .copy(intersects[0].point)
-                                .normalize();
-                            
-                            // Calculate theta and phi
-                            theta = Math.acos(point.y);
-                            phi = Math.atan2(point.z, point.x);
-                            
-                            // Update state vector
-                            updateStateVector();
-                        }
-                    }
-                    
-                    // Handle window resize
-                    function onWindowResize() {
-                        camera.aspect = window.innerWidth / window.innerHeight;
-                        camera.updateProjectionMatrix();
-                        renderer.setSize(window.innerWidth, window.innerHeight);
-                    }
-                    
-                    // Animation loop
-                    function animate() {
-                        requestAnimationFrame(animate);
-                        
-                        // Auto-animation mode
-                        if (isAnimating) {
-                            animationTime += 0.01 * animationSpeed;
-                            
-                            // Create a smooth animation through different superposition states
-                            // Cycle: |0⟩ → equal superposition → |1⟩ → equal superposition → |0⟩
-                            theta = Math.PI * (0.5 + 0.5 * Math.sin(animationTime));
-                            
-                            // Also vary the phase
-                            phi = animationTime * 0.5;
-                            
-                            updateStateVector();
-                        }
-                        
-                        // Smooth camera rotation
-                        camera.position.x = 2.5 * Math.sin(Date.now() * 0.0001);
-                        camera.position.z = 2.5 * Math.cos(Date.now() * 0.0001);
-                        camera.lookAt(0, 0, 0);
-                        
-                        renderer.render(scene, camera);
-                    }
-                    
-                    // Start visualization
-                    init();
+    function setState(s, { keepUndo = false } = {}) {
+        finishAnim();
+        state = K.canonical(K.normalize(s));
+        if (!keepUndo) { before = null; $('undo').disabled = true; }
+        render();
+    }
 
-                    // Inicializar KaTeX
-                    renderMathInElement(document.body, {
-                        delimiters: [
-                            {left: "\\(", right: "\\)", display: false},
-                            {left: "\\[", right: "\\]", display: true}
-                        ]
-                    });
+    // Anima el vector de Bloch girando 'angle' alrededor de 'axis' y termina en 'target' (exacto).
+    function animateRotation(axis, angle, target, ms = 700) {
+        finishAnim();
+        const r0 = K.blochFromState(state);
+        if (reduced || Math.abs(angle) < 1e-9) { state = target; render(); return; }
+        const t0 = performance.now();
+        anim = { target, step(now) {
+            const t = Math.min(1, (now - t0) / ms);
+            const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            const r = K.rotateVec(r0, axis, angle * e);
+            const a = K.anglesFromBloch(r);
+            state = K.stateFromAngles(a.theta, a.phi);
+            render();
+            if (t >= 1) { state = target; anim = null; render(); }
+        } };
+    }
+    function finishAnim() { if (anim) { state = anim.target; anim = null; } }
 
-                    // Make functions globally accessible
-                    window.toggleAnimation = function() {
-                        isAnimating = !isAnimating;
-                        const btn = document.getElementById('playPauseBtn');
-                        if (isAnimating) {
-                            btn.textContent = '⏸️ Pause Animation';
-                            mouseControlActive = false;
-                        } else {
-                            btn.textContent = '▶️ Play Auto-Animation';
-                        }
-                    };
+    // Rotación mínima (círculo máximo) desde el estado actual hasta el vector r1
+    function animateTo(r1, target, ms = 600) {
+        const r0 = K.blochFromState(state);
+        const cr = [r0[1] * r1[2] - r0[2] * r1[1], r0[2] * r1[0] - r0[0] * r1[2], r0[0] * r1[1] - r0[1] * r1[0]];
+        const s = Math.hypot(...cr), c = r0[0] * r1[0] + r0[1] * r1[1] + r0[2] * r1[2];
+        let axis = s > 1e-9 ? cr.map((v) => v / s) : [1, 0, 0];
+        if (s < 1e-9 && c < 0) { // opuestos: cualquier eje perpendicular
+            axis = Math.abs(r0[0]) < 0.9 ? [0, -r0[2], r0[1]] : [-r0[2], 0, r0[0]];
+            const n = Math.hypot(...axis); axis = axis.map((v) => v / n);
+        }
+        animateRotation(axis, Math.atan2(s, c), target, ms);
+    }
 
-                    window.resetAnimation = function() {
-                        isAnimating = false;
-                        animationTime = 0;
-                        theta = 0;
-                        phi = 0;
-                        updateStateVector();
-                        document.getElementById('playPauseBtn').textContent = '▶️ Play Auto-Animation';
-                    };
+    // ───────── Controles: θ, φ y estados de referencia
+    function fromSliders() {
+        const th = +$('theta').value * Math.PI / 180, ph = +$('phi').value * Math.PI / 180;
+        $('theta-o').textContent = $('theta').value + '°'; $('phi-o').textContent = $('phi').value + '°';
+        setState(K.stateFromAngles(th, ph));
+    }
+    $('theta').addEventListener('input', fromSliders);
+    $('phi').addEventListener('input', fromSliders);
 
-                    // Speed slider control
-                    document.getElementById('speedSlider').addEventListener('input', function(e) {
-                        animationSpeed = parseFloat(e.target.value);
-                        document.getElementById('speedValue').textContent = animationSpeed.toFixed(1) + 'x';
-                    });
-                    
-                } catch (err) {
-                    console.error('Error:', err);
-                    document.getElementById('loading').innerHTML = 'Error loading visualization: ' + err.message;
-                }
-            }, 500);
+    const PRESETS = { '0': [0, 0], '1': [180, 0], '+': [90, 0], '-': [90, 180], '+i': [90, 90], '-i': [90, 270] };
+    document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+        const [t, p] = PRESETS[b.dataset.preset];
+        const target = K.canonical(K.stateFromAngles(t * Math.PI / 180, p * Math.PI / 180));
+        before = null; $('undo').disabled = true;
+        animateTo(K.blochFromState(target), target);
+    }));
+
+    // ───────── Puertas
+    document.querySelectorAll('[data-gate]').forEach((b) => {
+        const G = K.GATES[b.dataset.gate];
+        b.title = G.info;
+        b.addEventListener('click', () => {
+            finishAnim();
+            before = null; $('undo').disabled = true;
+            const target = K.canonical(K.applyGate(G.M, state));
+            $('gate-info').textContent = `${b.textContent}: ${G.info}`;
+            animateRotation(G.axis, G.angle, target);
         });
+    });
+    $('trail').addEventListener('change', (e) => bloch.setTrail(e.target.checked));
+    $('clear-trail').addEventListener('click', () => bloch.clearTrail());
+    bloch.setTrail(true);
+
+    // ───────── Medición
+    function measureOnce() {
+        finishAnim();
+        const p0 = K.abs2(state[0]);
+        const outcome = Math.random() < p0 ? 0 : 1;
+        before = state.slice();
+        $('undo').disabled = false;
+        const target = outcome === 0 ? [K.C(1), K.C(0)] : [K.C(0), K.C(1)];
+        animateTo(outcome === 0 ? [0, 0, 1] : [0, 0, -1], target, 450);
+        const out = $('meas-out');
+        out.hidden = false; out.className = 'result';
+        out.innerHTML = `Resultado: <b>${outcome}</b> (tenía una probabilidad de ${fmtNum((outcome ? 1 - p0 : p0) * 100, 1)} %).<br>` +
+            `La medida <b>colapsa</b> el qubit a |${outcome}⟩: la superposición se pierde. Pulsa «Estado anterior» para prepararlo de nuevo.`;
+    }
+    function measureMany() {
+        finishAnim();
+        const N = +$('nsel').value;
+        const p0 = K.abs2(state[0]);
+        let n0 = 0;
+        for (let i = 0; i < N; i++) if (Math.random() < p0) n0++;
+        const f0 = n0 / N, se = Math.sqrt(p0 * (1 - p0) / N);
+        const z = se > 0 ? Math.abs(f0 - p0) / se : 0;
+        const out = $('meas-out');
+        out.hidden = false;
+        out.className = 'result ' + (z <= 2 ? 'good' : 'bad');
+        out.innerHTML = `Se preparan <b>${N.toLocaleString('es-ES')}</b> copias idénticas y se mide cada una:
+            <div class="hist">
+              <div class="prob"><span class="k">0</span><div class="bar"><i style="width:${f0 * 100}%;background:var(--p0)"></i><span class="mark" style="left:calc(${p0 * 100}% - 1px)" title="Valor teórico"></span></div><span class="v">${n0.toLocaleString('es-ES')}</span></div>
+              <div class="prob"><span class="k">1</span><div class="bar"><i style="width:${(1 - f0) * 100}%;background:var(--p1)"></i><span class="mark" style="left:calc(${(1 - p0) * 100}% - 1px)" title="Valor teórico"></span></div><span class="v">${(N - n0).toLocaleString('es-ES')}</span></div>
+            </div>
+            Frecuencia de 0: <b>${fmtNum(f0, 4)}</b> · teórica cos²(θ/2) = <b>${fmtNum(p0, 4)}</b>${se > 0 ? ` · error típico ±${fmtNum(se, 4)} (desviación ${fmtNum(z, 1)}σ)` : ''}.
+            <br><span class="small">La línea blanca marca el valor teórico. Con más copias la frecuencia se acerca a la probabilidad (ley de los grandes números). El estado no se modifica: cada medida usa una copia nueva.</span>`;
+    }
+    $('measure1').addEventListener('click', measureOnce);
+    $('measureN').addEventListener('click', measureMany);
+    $('undo').addEventListener('click', () => {
+        if (!before) return;
+        const b = before;
+        before = null; $('undo').disabled = true;
+        animateTo(K.blochFromState(b), b, 450);
+    });
+
+    // ───────── Vista
+    $('angles').addEventListener('change', (e) => bloch.setShowAngles(e.target.checked));
+    $('spin').addEventListener('change', (e) => { controls.autoRotate = e.target.checked; });
+    controls.autoRotateSpeed = 0.8;
+    $('view').addEventListener('click', () => { camera.position.copy(HOME); controls.target.set(0, 0, 0); controls.update(); });
+
+    // Clic sobre la esfera (sin arrastrar) → nuevo estado
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    let down = null;
+    renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+        if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        const hit = ray.intersectObject(bloch.mesh)[0];
+        if (!hit) return;
+        const r = K3.fromThree(hit.point.clone().sub(bloch.group.position).normalize());
+        const a = K.anglesFromBloch(r);
+        // Redondear al grado (como los deslizadores) para que las expresiones exactas aparezcan
+        const target = K.canonical(K.stateFromAngles(Math.round(deg(a.theta)) * Math.PI / 180, Math.round(deg(a.phi)) * Math.PI / 180));
+        before = null; $('undo').disabled = true;
+        animateTo(K.blochFromState(target), target, 350);
+    });
+
+    // ───────── Bucle
+    renderer.setAnimationLoop((now) => {
+        if (anim) anim.step(now);
+        controls.update();
+        renderer.render(scene, camera);
+    });
+    render();
     </script>
-<script src="../../shared/nav.js" data-pos="bottom-center"></script>
+    <script src="../../shared/nav.js" data-pos="top-left"></script>
 </body>
 </html>

@@ -2,8 +2,11 @@
 """Genera modelos/catalogo.json escaneando la carpeta modelos/.
 
 El visor 3D (visor/index.html) lee este catálogo para mostrar la ventana de
-selección de modelos. Ejecuta este script cada vez que añadas, borres o renombres
-un fichero .glb / .gltf / .stl dentro de modelos/:
+selección de modelos. Normalmente NO hace falta ejecutarlo a mano:
+  * En local, herramientas/servidor.py (start-server.bat) genera el catálogo al vuelo
+    en cada petición, así que basta con copiar el modelo y recargar la página.
+  * En GitHub, la Action .github/workflows/pages.yml lo regenera en cada push.
+Ejecútalo manualmente solo si sirves la web con otro servidor:
 
     python herramientas/generar_catalogo.py
 
@@ -11,7 +14,8 @@ Subcarpetas de modelos/ y uso por defecto en el visor:
     personajes/  -> se cargan como "modelo" (objeto central, escalado a 1.5 m)
     escenarios/  -> se cargan como "escenario" (entorno a escala real)
     skyboxes/    -> se cargan como "fondo" (esfera de cielo)
-    (otras)      -> "modelo"
+    (otras)      -> "modelo" (la carpeta se muestra como categoría)
+    (raíz)       -> "modelo", categoría "General"
 """
 import json
 import struct
@@ -69,12 +73,15 @@ def stl_info(path: Path) -> dict:
     return {"mallas": 1}
 
 
-def main() -> None:
+def build_catalog() -> dict:
+    """Escanea modelos/ y devuelve el catálogo (no escribe nada)."""
     items = []
-    for path in sorted(MODELS_DIR.rglob("*")):
+    for path in sorted(MODELS_DIR.rglob("*"), key=lambda p: p.as_posix().lower()):
         if not path.is_file() or path.suffix.lower() not in EXTS:
             continue
         rel = path.relative_to(MODELS_DIR)
+        if any(part.startswith(".") for part in rel.parts):
+            continue  # ficheros/carpetas ocultos
         carpeta = rel.parts[0] if len(rel.parts) > 1 else ""
         ext = path.suffix.lower()
         try:
@@ -91,13 +98,31 @@ def main() -> None:
             "nombre": path.stem.replace("_", " "),
             "archivo": rel.as_posix(),  # relativo a modelos/
             "formato": ext[1:].upper(),
-            "categoria": CATEGORIA.get(carpeta, carpeta or "General"),
+            "categoria": CATEGORIA.get(carpeta, carpeta.replace("_", " ").capitalize() if carpeta else "General"),
             "uso": USO.get(carpeta, "modelo"),
             "bytes": path.stat().st_size,
             **meta,
         })
-    OUT.write_text(json.dumps({"modelos": items}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"{len(items)} ficheros -> {OUT.relative_to(ROOT)}")
+    return {"modelos": items}
+
+
+def catalog_text() -> str:
+    return json.dumps(build_catalog(), ensure_ascii=False, indent=2) + "\n"
+
+
+def write_if_changed() -> bool:
+    """Escribe modelos/catalogo.json solo si su contenido cambia. Devuelve True si se escribió."""
+    text = catalog_text()
+    if OUT.exists() and OUT.read_text(encoding="utf-8") == text:
+        return False
+    OUT.write_text(text, encoding="utf-8", newline="\n")
+    return True
+
+
+def main() -> None:
+    changed = write_if_changed()
+    n = len(json.loads(OUT.read_text(encoding="utf-8"))["modelos"])
+    print(f"{n} ficheros -> {OUT.relative_to(ROOT)} ({'actualizado' if changed else 'sin cambios'})")
 
 
 if __name__ == "__main__":
