@@ -8,11 +8,11 @@ Ejemplos interactivos para el navegador (Three.js / WebXR, compatibles con Meta 
 .
 ├── index.html                  Galería con enlaces a todo
 ├── animaciones/                Cada subcarpeta es una animación completa (HTML + anexos)
-│   ├── aws-elastic/            Contenedores Elastic en AWS
+│   ├── aws-elastic/            AWS Learner Lab: Ubuntu Server en EC2 + SSH (index), nivel 2 de arquitectura (arquitectura.html)
 │   ├── bb84-qkd/               Protocolo BB84 de distribución cuántica de claves
-│   ├── entrelazamiento-cuantico/  Pares de Bell, correlaciones y test CHSH (+ GIF de muestra)
+│   ├── entrelazamiento-cuantico/  Medida y colapso de dos qubits (index) · correlaciones y test de Bell (avanzado.html)
 │   ├── esfera-bloch/           Un qubit en la esfera de Bloch: puertas y medición
-│   │                           (las tres cuánticas guardan su versión anterior en original.html)
+│   │                           (AWS y las tres cuánticas guardan su versión anterior en original.html)
 │   └── leprechaun-3d/          Escena VR con el leprechaun y skybox
 ├── visor/                      Visor 3D / VR genérico
 │   ├── index.html
@@ -74,6 +74,11 @@ La subcarpeta decide el uso por defecto: `personajes/` (modelo), `escenarios/` (
 
 GitHub rechaza ficheros de más de 100 MB. Para modelos tan grandes, comprímelos (p. ej. `npx @gltf-transform/cli optimize in.glb out.glb`) o usa Git LFS.
 
+## Laboratorio de AWS
+
+- **Nivel 1 (`aws-elastic/index.html`): AWS Academy Learner Lab simulado.** Start Lab, descarga de `labsuser.pem` en *AWS Details*, asistente «Lanzar instancia» de EC2 (AMI Ubuntu Server 24.04, t2.micro, par de claves `vockey`, grupo de seguridad con SSH/HTTP/HTTPS, datos de usuario), página *Conectar* y una terminal de tu ordenador (Linux/macOS o Windows) donde se ejecutan `chmod 400 labsuser.pem` y `ssh -i labsuser.pem ubuntu@…` con los mensajes y errores reales (timeout por el grupo de seguridad, *UNPROTECTED PRIVATE KEY FILE*, usuario incorrecto…). También permite instalar Apache y ver la web en un navegador simulado. Botón **▶ Ver demostración**: recorre todo el proceso automáticamente.
+- **Nivel 2 (`aws-elastic/arquitectura.html`)**: 10 misiones con VPC propia, balanceador, Auto Scaling, RDS Multi-AZ, caída de una zona y costes.
+
 ## Animaciones cuánticas (versión 2)
 
 Las tres se reescribieron para corregir errores de física y mejorar el diseño. Las versiones anteriores siguen en `original.html`, dentro de cada carpeta, y se enlazan desde la galería.
@@ -81,7 +86,7 @@ Las tres se reescribieron para corregir errores de física y mejorar el diseño.
 | Animación | Corrección de física | Novedades |
 |---|---|---|
 | Esfera de Bloch | Los ejes estaban en espejo (sistema levógiro): φ giraba al revés. Las amplitudes aproximadas se mostraban como raíces exactas (0,70 → 1/√2) | Deslizadores θ/φ, 6 estados de referencia, puertas X Y Z H S S† T T† animadas como rotaciones, medida con colapso, histograma de N medidas con error típico y arcos θ/φ |
-| Entrelazamiento | Cada qubit tenía su propio estado puro y su P(0) variaba. En un estado de Bell cada qubit es una **mezcla** (vector en el centro, 50/50), y las partículas viajando sugerían una señal | 4 estados de Bell y un estado producto de control, medida con colapso de la pareja, tabla de correlaciones con marginales (no hay señal) y test de Bell CHSH (≈ 2√2 frente al límite clásico 2) |
+| Entrelazamiento (versión sencilla en `index.html`, completa en `avanzado.html`) | Cada qubit tenía su propio estado puro y su P(0) variaba. En un estado de Bell cada qubit es una **mezcla** (vector en el centro, 50/50), y las partículas viajando sugerían una señal | 4 estados de Bell y un estado producto de control, medida con colapso de la pareja, tabla de correlaciones con marginales (no hay señal) y test de Bell CHSH (≈ 2√2 frente al límite clásico 2) |
 | BB84 | El QBER se calculaba con la clave entera, lo que en la práctica la revelaría. Con N = 10, Eve pasaba sin ser detectada el 24 % de las veces | N hasta 2000, Eve parcial, ruido del canal, paso de **muestra pública** con intervalo de confianza del 95 %, notación + / × (antes ⊕ ⊗, que significan XOR y producto tensorial), polarizaciones dibujadas con su ángulo y relación con la esfera de Bloch |
 
 Las tres funcionan también con doble clic (`file://`), se adaptan al móvil y respetan `prefers-reduced-motion`. La física común está en `shared/bloch-kit.js`, y sus fórmulas se comprobaron con tests automáticos (todas las puertas coinciden con su rotación en la esfera).

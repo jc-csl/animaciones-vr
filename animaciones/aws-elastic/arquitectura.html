@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laboratorio AWS · Nivel 2 — Arquitectura en la nube</title>
+<meta name="description" content="Laboratorio interactivo de conceptos básicos de AWS: regiones, zonas de disponibilidad, VPC, EC2, Security Groups, balanceador, Auto Scaling, RDS, alta disponibilidad y costes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E☁️%3C/text%3E%3C/svg%3E">
+<style>
+:root {
+  --bg:#0d1220; --panel:#141b2d; --panel2:#1a2338; --fg:#e6ebf5; --muted:#9aa6bd; --dim:#6b778f; --border:rgba(255,255,255,.09);
+  --orange:#ff9900; --ok:#3ecf8e; --err:#ff5c5c; --warn:#ffb84d; --blue:#5aa9ff; --purple:#a78bfa;
+  --pub:#3ecf8e; --priv:#5aa9ff; --az:#8ab4ff;
+}
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; }
+body { background:var(--bg); color:var(--fg); font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+button { font:inherit; }
+.app { display:grid; grid-template-columns:340px minmax(0,1fr) 330px; grid-template-rows:auto minmax(0,1fr); height:100vh; gap:10px; padding:10px; }
+header { grid-column:1/-1; display:flex; align-items:center; gap:16px; padding:4px 6px 0 110px; flex-wrap:wrap; }
+header h1 { font-size:19px; margin:0; }
+header h1 span { color:var(--orange); }
+header p { margin:0; color:var(--muted); font-size:13px; flex:1; min-width:240px; }
+.clock { font-variant-numeric:tabular-nums; color:var(--muted); font-size:12.5px; }
+.panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:auto; min-height:0; }
+.panel h2 { font-size:11.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px; }
+.pad { padding:12px 14px; }
+.btn { background:#232e48; color:var(--fg); border:1px solid rgba(255,255,255,.14); border-radius:7px; padding:6px 10px; cursor:pointer; font-size:12.5px; transition:background .15s, border-color .15s; }
+.btn:hover:not(:disabled) { background:#2d3b5c; border-color:rgba(255,255,255,.25); }
+.btn:disabled { opacity:.4; cursor:not-allowed; }
+.btn.aws { background:#3a2a07; border-color:var(--orange); color:#ffd699; }
+.btn.aws:hover:not(:disabled) { background:#4d380a; }
+.btn.danger { border-color:rgba(255,92,92,.6); color:#ffb3b3; }
+.btn.small { padding:3px 8px; font-size:12px; }
+.btns { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+select, input[type=range] { accent-color:var(--orange); }
+select { background:#1d2740; color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:4px 6px; font:inherit; font-size:12.5px; }
+:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
+code, .mono { font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+code { background:rgba(255,255,255,.07); padding:0 4px; border-radius:4px; }
+
+/* Misiones */
+.missions { display:flex; flex-direction:column; }
+.mlist { display:flex; flex-wrap:wrap; gap:4px; padding:10px 12px 0; }
+.mchip { width:28px; height:28px; border-radius:50%; border:1px solid var(--border); background:#1b2439; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; }
+.mchip.done { background:rgba(62,207,142,.15); border-color:var(--ok); color:var(--ok); }
+.mchip.active { background:var(--orange); color:#1a1200; border-color:var(--orange); }
+.mchip.locked { opacity:.35; cursor:not-allowed; }
+.mchip.view { box-shadow:0 0 0 2px #fff inset; }
+.mission h3 { margin:2px 0 6px; font-size:16px; }
+.mission .tag { color:var(--orange); font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+.concept { background:var(--panel2); border-left:3px solid var(--orange); border-radius:6px; padding:8px 10px; font-size:13px; color:#cfd7e6; margin:8px 0; }
+.goal { font-size:13px; margin:8px 0; }
+.checks { list-style:none; padding:0; margin:8px 0; }
+.checks li { padding:3px 0 3px 24px; position:relative; font-size:13px; color:var(--muted); }
+.checks li::before { content:"○"; position:absolute; left:4px; color:var(--dim); }
+.checks li.ok { color:var(--fg); }
+.checks li.ok::before { content:"✓"; color:var(--ok); font-weight:700; }
+.donebox { background:rgba(62,207,142,.1); border:1px solid rgba(62,207,142,.5); border-radius:8px; padding:8px 10px; font-size:13px; margin-top:8px; }
+.free { margin-top:auto; border-top:1px solid var(--border); }
+label.chk { display:flex; gap:6px; align-items:center; font-size:12.5px; cursor:pointer; margin:4px 0; }
+.sgrules label.chk { padding:4px 6px; border-radius:6px; background:rgba(255,255,255,.03); }
+
+/* Diagrama */
+.stage { position:relative; display:flex; flex-direction:column; }
+.stage svg { flex:1; width:100%; min-height:0; display:block; }
+.toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid var(--border); font-size:12.5px; }
+.toolbar output { font-variant-numeric:tabular-nums; min-width:70px; display:inline-block; }
+.toolbar .sp { flex:1; }
+.el { cursor:pointer; }
+.el:hover .hl { stroke:#fff; }
+.sel .hl { stroke:var(--orange) !important; stroke-width:2.5 !important; }
+.lbl { font-size:12px; fill:var(--muted); }
+.lbl.b { font-weight:700; fill:var(--fg); }
+.empty-hint { position:absolute; left:50%; top:55%; transform:translate(-50%,-50%); text-align:center; color:var(--muted); pointer-events:none; max-width:420px; }
+
+/* Panel derecho */
+.metrics { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.tile { background:var(--panel2); border-radius:8px; padding:7px 9px; }
+.tile .k { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+.tile .v { font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; }
+.tile .s { font-size:11.5px; color:var(--dim); font-variant-numeric:tabular-nums; }
+.v.ok { color:var(--ok); } .v.err { color:var(--err); } .v.warn { color:var(--warn); }
+.chart { background:var(--panel2); border-radius:8px; margin-top:6px; padding:4px 6px; }
+.chart svg { width:100%; height:86px; display:block; }
+.legend { display:flex; gap:10px; font-size:11px; color:var(--muted); padding:0 2px 2px; flex-wrap:wrap; }
+.legend i { display:inline-block; width:10px; height:3px; vertical-align:middle; margin-right:4px; border-radius:2px; }
+.inspector { font-size:13px; }
+.inspector h3 { margin:0 0 4px; font-size:15px; }
+.inspector .kv { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:12.5px; margin:6px 0; }
+.inspector .kv dt { color:var(--muted); }
+.inspector .kv dd { margin:0; font-variant-numeric:tabular-nums; }
+.console { background:#0a0e18; border-radius:8px; padding:8px; height:150px; overflow:auto; font-family:ui-monospace,Consolas,monospace; font-size:11.5px; line-height:1.5; }
+.console .t { color:var(--dim); }
+.console .cmd { color:#9fd3ff; }
+.console .ok { color:var(--ok); }
+.console .err { color:var(--err); }
+.console .info { color:#cfd7e6; }
+.alert { margin-top:8px; padding:7px 9px; border-radius:7px; font-size:12.5px; background:rgba(255,92,92,.1); border:1px solid rgba(255,92,92,.45); color:#ffc9c9; }
+.alert.warn { background:rgba(255,184,77,.08); border-color:rgba(255,184,77,.45); color:#ffe0ad; }
+.alert.ok { background:rgba(62,207,142,.08); border-color:rgba(62,207,142,.45); color:#c6f5df; }
+.foot { font-size:11.5px; color:var(--dim); margin-top:8px; }
+.foot a { color:var(--blue); }
+
+@media (max-width:1250px) { .app { grid-template-columns:320px minmax(0,1fr); } .side { grid-column:1/-1; } }
+@media (max-width:860px) {
+  .app { display:block; height:auto; }
+  .panel { margin-bottom:10px; }
+  header { padding:44px 6px 8px; }
+  .stage svg { height:min(110vw,640px); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Laboratorio <span>AWS</span> · Nivel 2: arquitectura</h1><a class="btn small" href="index.html" style="text-decoration:none">← Nivel 1: Learner Lab</a>
+    <p>Construye paso a paso una arquitectura real: red, servidores, cortafuegos, balanceador, autoescalado y base de datos. Observa el tráfico, los fallos y el coste.</p>
+    <span class="clock" id="clock" title="1 segundo real = 1 minuto simulado">⏱ 00:00</span>
+  </header>
+
+  <!-- Misiones -->
+  <aside class="panel missions" aria-label="Misiones">
+    <div class="mlist" id="mlist" role="tablist"></div>
+    <div class="pad mission" id="mission" aria-live="polite"></div>
+    <div class="pad free">
+      <label class="chk"><input type="checkbox" id="freeMode"> <b>Modo libre</b>: todas las acciones disponibles</label>
+      <div id="freeActions"></div>
+      <div class="btns"><button class="btn danger small" id="resetLab">↺ Reiniciar laboratorio</button></div>
+    </div>
+  </aside>
+
+  <!-- Diagrama -->
+  <main class="panel stage">
+    <div class="toolbar">
+      <label>Tráfico <input type="range" id="traffic" min="0" max="800" step="10" value="20" aria-label="Peticiones por segundo"> <output id="trafficOut">20 pet/s</output></label>
+      <button class="btn small" id="peakBtn" title="Multiplica el tráfico por 4 durante 30 s">⚡ Pico ×4</button>
+      <button class="btn small danger" id="azBtn" title="Simula la caída de la zona de disponibilidad A">💥 Caída zona A</button>
+      <span class="sp"></span>
+      <button class="btn small" id="pauseBtn" aria-pressed="false">⏸ Pausa</button>
+    </div>
+    <svg id="diagram" viewBox="0 0 1000 640" role="img" aria-label="Diagrama de la arquitectura en AWS"></svg>
+    <div class="empty-hint" id="emptyHint">Empieza por la misión 1: elige una región de AWS.</div>
+  </main>
+
+  <!-- Métricas, inspector y consola -->
+  <aside class="panel side pad" aria-label="Métricas y detalles">
+    <h2>Métricas (CloudWatch)</h2>
+    <div class="metrics">
+      <div class="tile"><div class="k">Peticiones</div><div class="v" id="mRps">0</div><div class="s" id="mRpsS">servidas / s</div></div>
+      <div class="tile"><div class="k">Errores</div><div class="v" id="mErr">0 %</div><div class="s" id="mErrS">—</div></div>
+      <div class="tile"><div class="k">Latencia</div><div class="v" id="mLat">—</div><div class="s">media, desde España</div></div>
+      <div class="tile"><div class="k">CPU media</div><div class="v" id="mCpu">—</div><div class="s" id="mInst">0 instancias</div></div>
+      <div class="tile" style="grid-column:1/-1"><div class="k">Coste (precios orientativos)</div><div class="v" id="mCost">0,0000 $/h</div><div class="s" id="mCostS">≈ 0 $/mes · acumulado 0,0000 $</div></div>
+    </div>
+    <div class="chart">
+      <svg id="chart" viewBox="0 0 300 86" preserveAspectRatio="none" aria-label="Gráfica de los últimos 2 minutos"></svg>
+      <div class="legend"><span><i style="background:var(--ok)"></i>servidas</span><span><i style="background:var(--err)"></i>errores</span><span><i style="background:var(--orange)"></i>CPU %</span><span>últimos 2 min</span></div>
+    </div>
+    <div id="alerts"></div>
+
+    <h2 style="margin-top:14px">Inspector</h2>
+    <div class="inspector" id="inspector"><p style="color:var(--muted);margin:0">Haz clic en cualquier elemento del diagrama para ver qué es y qué puedes hacer con él.</p></div>
+
+    <h2 style="margin-top:14px">Consola (equivalente en AWS CLI)</h2>
+    <div class="console" id="console" aria-live="polite"></div>
+    <p class="foot">Simulación didáctica: capacidades, tiempos y precios son aproximados (bajo demanda, Linux). Para precios reales usa la <a href="https://calculator.aws/" target="_blank" rel="noopener">AWS Pricing Calculator</a>. · <a href="original.html">Versión original</a></p>
+  </aside>
+</div>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════════════
+//  MODELO
+// ════════════════════════════════════════════════════════════════════
+const REGIONS = {
+  'eu-south-2': { name:'Europa (España)', lat:12, mult:1.12, note:'La más cercana: menor latencia. Los datos se quedan en la UE.' },
+  'eu-west-1':  { name:'Europa (Irlanda)', lat:35, mult:1.10, note:'Región europea veterana con todos los servicios. Datos en la UE.' },
+  'us-east-1':  { name:'EE. UU. Este (N. Virginia)', lat:95, mult:1.00, note:'La más barata y la que estrena servicios, pero lejos de España y fuera de la UE (RGPD).' },
+};
+const TYPES = {
+  't3.micro':  { cap:50,  price:0.0104, desc:'2 vCPU · 1 GiB' },
+  't3.small':  { cap:100, price:0.0208, desc:'2 vCPU · 2 GiB' },
+  't3.medium': { cap:200, price:0.0416, desc:'2 vCPU · 4 GiB' },
+  'm5.large':  { cap:400, price:0.0960, desc:'2 vCPU · 8 GiB' },
+};
+const PRICE = { alb:0.0225, rds:0.017, ebs:8 * 0.08 / 730 }; // $/h (EBS: 8 GiB gp3)
+const T = { boot:4, stop:2, start:3, term:2, reboot:2, health:2, albProv:3, rdsCreate:6, failover:3, dns:3, grace:1.2 }; // segundos reales (= minutos simulados)
+
+const hex = (n) => Array.from({length:n}, () => '0123456789abcdef'[Math.random()*16|0]).join('');
+const fmt = (v, d=0) => (Math.round(v * 10**d) / 10**d).toLocaleString('es-ES', {minimumFractionDigits:d, maximumFractionDigits:d});
+const $ = (id) => document.getElementById(id);
+
+let S;
+function freshState() {
+  return {
+    region:null, vpc:null, pub:null, igw:null, priv:null,
+    sg:{ id:'sg-'+hex(8), http:false, sshMyIp:false, sshWorld:false, db:false },
+    instances:[], alb:null, asg:null, rds:null,
+    azDown:{a:false, b:false}, azDownFor:0,
+    traffic:20, peak:0, paused:false, time:0, cost:0,
+    dns:{ target:null, stale:0, staleTarget:null },
+    hist:[], m:{ offered:0, served:0, err:0, errFrac:0, lat:0, cpu:0, reason:'' },
+    flags:{ overload:false, resized:false, peakUsed:false, asgScaled:false, peakOk:false, failSurvived:false, billSeen:false, everBuilt:false },
+    mission:0, view:0, free:false, sel:null, typeSel:'t3.micro', resizeTo:null,
+  };
+}
+
+// ── Utilidades de recursos ──────────────────────────────────────────
+const live = (i) => i.state !== 'terminated';
+const running = (i) => i.state === 'running' && !i.rebooting;
+const inAZ = (az) => S.instances.filter(i => live(i) && i.az === az);
+const impaired = (i) => S.azDown[i.az];
+function azName(az) { return (S.region || 'region') + az; }
+function canNet() { return S.vpc && S.pub && S.igw; }
+
+function log(text, cls='info', cmd=null) {
+  const c = $('console');
+  const t = clockStr();
+  if (cmd) c.insertAdjacentHTML('beforeend', `<div><span class="t">[${t}]</span> <span class="cmd">$ ${cmd}</span></div>`);
+  if (text) c.insertAdjacentHTML('beforeend', `<div><span class="t">[${t}]</span> <span class="${cls}">${text}</span></div>`);
+  while (c.children.length > 120) c.firstChild.remove();
+  c.scrollTop = c.scrollHeight;
+}
+function clockStr() { const m = Math.floor(S.time); return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; }
+
+// ════════════════════════════════════════════════════════════════════
+//  ACCIONES
+// ════════════════════════════════════════════════════════════════════
+const A = {
+  region(r) {
+    if (S.region) return;
+    S.region = r;
+    log(`Región elegida: ${r} · ${REGIONS[r].name}. Zonas usadas: ${r}a y ${r}b.`, 'ok', `aws configure set region ${r}`);
+  },
+  vpc() {
+    if (!S.region || S.vpc) return;
+    S.vpc = { id:'vpc-'+hex(8), cidr:'10.0.0.0/16' };
+    log(`VPC ${S.vpc.id} creada (10.0.0.0/16 → 65.536 direcciones privadas).`, 'ok', 'aws ec2 create-vpc --cidr-block 10.0.0.0/16');
+  },
+  pubSubnets() {
+    if (!S.vpc || S.pub) return;
+    S.pub = { a:'subnet-'+hex(8), b:'subnet-'+hex(8) };
+    log(null, 'info', `aws ec2 create-subnet --vpc-id ${S.vpc.id} --cidr-block 10.0.1.0/24 --availability-zone ${azName('a')}`);
+    log(`Subredes 10.0.1.0/24 (${azName('a')}) y 10.0.2.0/24 (${azName('b')}) creadas: 251 IP útiles cada una (AWS reserva 5).`, 'ok', `aws ec2 create-subnet --vpc-id ${S.vpc.id} --cidr-block 10.0.2.0/24 --availability-zone ${azName('b')}`);
+  },
+  igw() {
+    if (!S.pub || S.igw) return;
+    S.igw = { id:'igw-'+hex(8), rt:'rtb-'+hex(8) };
+    log(null, 'info', 'aws ec2 create-internet-gateway');
+    log(null, 'info', `aws ec2 attach-internet-gateway --vpc-id ${S.vpc.id} --internet-gateway-id ${S.igw.id}`);
+    log(`Ruta 0.0.0.0/0 → ${S.igw.id}: las subredes ya son públicas.`, 'ok', `aws ec2 create-route --route-table-id ${S.igw.rt} --destination-cidr-block 0.0.0.0/0 --gateway-id ${S.igw.id}`);
+  },
+  launch(az, type, fromAsg=false) {
+    if (!S.pub) { log('Error: primero necesitas una subred donde lanzar la instancia.', 'err'); return null; }
+    if (S.azDown[az]) { log(`Error: la zona ${azName(az)} no está disponible (InsufficientInstanceCapacity).`, 'err'); return null; }
+    if (inAZ(az).length >= 6) { log(`Límite del laboratorio: 6 instancias por zona.`, 'err'); return null; }
+    const i = { id:'i-0'+hex(16), az, type: type || S.typeSel || 't3.micro', state:'pending', t:T.boot, asg:fromAsg || !!S.asg, ip:null, cpu:0, load:0, runFor:0, unhealthyFor:0, rebooting:0 };
+    S.instances.push(i);
+    if (S.asg && !fromAsg) i.asg = true;
+    log(fromAsg ? `Auto Scaling lanza ${i.id} (${i.type}) en ${azName(az)}.` : null, 'info',
+      fromAsg ? null : `aws ec2 run-instances --image-id ami-${hex(17)} --instance-type ${i.type} --subnet-id ${S.pub[az]} --security-group-ids ${S.sg.id}`);
+    if (!fromAsg) log(`Instancia ${i.id} en estado pending (arrancando)…`, 'info');
+    S.flags.everBuilt = true;
+    return i;
+  },
+  stop(id) {
+    const i = byId(id); if (!i) return;
+    if (i.state !== 'running') { log(`Error: ${id} no está en marcha (IncorrectInstanceState).`, 'err'); return; }
+    if (i.asg) log('Aviso: esta instancia pertenece a un grupo de Auto Scaling; el grupo la considerará no saludable y la sustituirá.', 'err');
+    i.state = 'stopping'; i.t = T.stop;
+    log(null, 'info', `aws ec2 stop-instances --instance-ids ${id}`);
+  },
+  start(id) {
+    const i = byId(id); if (!i) return;
+    if (i.state !== 'stopped') { log(`Error: ${id} no está detenida (IncorrectInstanceState).`, 'err'); return; }
+    if (S.azDown[i.az]) { log(`Error: la zona ${azName(i.az)} no está disponible.`, 'err'); return; }
+    i.state = 'pending'; i.t = T.start;
+    log(null, 'info', `aws ec2 start-instances --instance-ids ${id}`);
+  },
+  reboot(id) {
+    const i = byId(id); if (!i || i.state !== 'running') return;
+    i.rebooting = T.reboot;
+    log('Reinicio del sistema operativo: la instancia sigue «running», conserva su IP y su disco, pero no responde unos instantes.', 'info', `aws ec2 reboot-instances --instance-ids ${id}`);
+  },
+  terminate(id) {
+    const i = byId(id); if (!i || ['shutting-down','terminated'].includes(i.state)) return;
+    i.state = 'shutting-down'; i.t = T.term;
+    log(null, 'info', `aws ec2 terminate-instances --instance-ids ${id}`);
+    log(`${id} se está eliminando. Su disco EBS raíz se borra con ella: esta acción no se puede deshacer.`, 'info');
+  },
+  resize(id, type) {
+    const i = byId(id); if (!i) return;
+    if (i.state !== 'stopped') { log(`Error: para cambiar el tipo, ${id} debe estar detenida (IncorrectInstanceState).`, 'err', `aws ec2 modify-instance-attribute --instance-id ${id} --instance-type "{\\"Value\\": \\"${type}\\"}"`); return; }
+    i.type = type;
+    S.flags.resized = true;
+    log(`Tipo cambiado a ${type} (${TYPES[type].desc}). Ahora arráncala.`, 'ok', `aws ec2 modify-instance-attribute --instance-id ${id} --instance-type "{\\"Value\\": \\"${type}\\"}"`);
+  },
+  sgRule(rule, on) {
+    S.sg[rule] = on;
+    const R = { http:['tcp',80,'0.0.0.0/0'], sshMyIp:['tcp',22,'203.0.113.25/32'], sshWorld:['tcp',22,'0.0.0.0/0'], db:['tcp',3306,'--source-group '+S.sg.id] };
+    const [p, port, cidr] = R[rule];
+    const src = rule === 'db' ? `--protocol ${p} --port ${port} ${cidr}` : `--protocol ${p} --port ${port} --cidr ${cidr}`;
+    const target = rule === 'db' ? (S.rds?.sg || 'sg-db') : S.sg.id;
+    log(rule === 'sshWorld' && on ? '⚠ SSH abierto a todo Internet: los bots empezarán a probar contraseñas en minutos. Mala práctica.' : null, 'err',
+      `aws ec2 ${on ? 'authorize' : 'revoke'}-security-group-ingress --group-id ${target} ${src}`);
+  },
+  dnsUpdate() {
+    if (!S.dns.staleTarget) return;
+    const i = byId(S.dns.staleTarget);
+    if (!i || !running(i)) { log('Error: la instancia no está en marcha; no hay IP a la que apuntar.', 'err'); return; }
+    S.dns.stale = T.dns;
+    log(`Actualizando el registro DNS a la nueva IP ${i.ip}. Mientras se propaga, algunos usuarios aún van a la IP antigua.`, 'info', `aws route53 change-resource-record-sets --hosted-zone-id Z${hex(12).toUpperCase()} --change-batch file://www-a-record.json`);
+  },
+  alb() {
+    if (!S.igw || S.alb) return;
+    S.alb = { name:'web-alb', state:'provisioning', t:T.albProv, dns:`web-alb-${hex(6)}.${S.region}.elb.amazonaws.com` };
+    log(null, 'info', `aws elbv2 create-target-group --name web-tg --protocol HTTP --port 80 --vpc-id ${S.vpc.id} --health-check-path /health`);
+    log('Creando el balanceador en las dos subredes públicas…', 'info', `aws elbv2 create-load-balancer --name web-alb --subnets ${S.pub.a} ${S.pub.b} --security-groups ${S.sg.id}`);
+  },
+  asg() {
+    if (!S.alb || S.alb.state !== 'active' || S.asg) return;
+    S.asg = { min:2, max:6, desired:2, target:60, cool:0, lowFor:0 };
+    const adopt = S.instances.filter(i => live(i) && !['shutting-down'].includes(i.state));
+    adopt.forEach(i => i.asg = true);
+    S.asg.desired = Math.min(6, Math.max(2, adopt.length));
+    log(null, 'info', `aws ec2 create-launch-template --launch-template-name web --launch-template-data '{"ImageId":"ami-${hex(17)}","InstanceType":"t3.small","SecurityGroupIds":["${S.sg.id}"]}'`);
+    log(null, 'info', `aws autoscaling create-auto-scaling-group --auto-scaling-group-name web-asg --launch-template LaunchTemplateName=web --min-size 2 --max-size 6 --desired-capacity ${S.asg.desired} --vpc-zone-identifier "${S.pub.a},${S.pub.b}" --target-group-arns arn:aws:elasticloadbalancing:…:targetgroup/web-tg`);
+    log(`Grupo web-asg creado (mín 2 · máx 6). ${adopt.length ? 'Instancias existentes adjuntadas al grupo.' : ''}`, 'ok',
+      `aws autoscaling put-scaling-policy --auto-scaling-group-name web-asg --policy-name cpu60 --policy-type TargetTrackingScaling --target-tracking-configuration '{"PredefinedMetricSpecification":{"PredefinedMetricType":"ASGAverageCPUUtilization"},"TargetValue":60.0}'`);
+  },
+  privSubnets() {
+    if (!S.vpc || S.priv) return;
+    S.priv = { a:'subnet-'+hex(8), b:'subnet-'+hex(8) };
+    log(null, 'info', `aws ec2 create-subnet --vpc-id ${S.vpc.id} --cidr-block 10.0.11.0/24 --availability-zone ${azName('a')}`);
+    log('Subredes privadas 10.0.11.0/24 y 10.0.12.0/24 creadas. Su tabla de rutas NO tiene salida al Internet Gateway: nadie de fuera puede llegar a ellas.', 'ok', `aws ec2 create-subnet --vpc-id ${S.vpc.id} --cidr-block 10.0.12.0/24 --availability-zone ${azName('b')}`);
+  },
+  rds() {
+    if (!S.priv || S.rds) return;
+    S.rds = { id:'web-db', state:'creating', t:T.rdsCreate, primary:'a', multiAZ:true, sg:'sg-'+hex(8) };
+    log(null, 'info', `aws rds create-db-subnet-group --db-subnet-group-name web-db-subnets --subnet-ids ${S.priv.a} ${S.priv.b} --db-subnet-group-description privadas`);
+    log('Creando la base de datos (MySQL, db.t3.micro, Multi-AZ, sin acceso público)…', 'info', `aws rds create-db-instance --db-instance-identifier web-db --engine mysql --db-instance-class db.t3.micro --allocated-storage 20 --multi-az --no-publicly-accessible --db-subnet-group-name web-db-subnets --vpc-security-group-ids ${S.rds.sg} --master-username admin --manage-master-user-password`);
+  },
+  azFail() {
+    if (S.azDown.a) { S.azDown.a = false; S.azDownFor = 0; log(`La zona ${azName('a')} vuelve a estar operativa.`, 'ok'); return; }
+    S.azDown.a = true; S.azDownFor = 0;
+    log(`💥 Caída de la zona ${azName('a')} (corte de energía simulado). Todo lo que hay en ella deja de responder.`, 'err');
+  },
+  peak() { S.peak = 30; S.flags.peakUsed = true; log('⚡ Pico de tráfico: ×4 durante 30 minutos (p. ej. una campaña publicitaria).', 'info'); },
+  billSeen() { S.flags.billSeen = true; },
+  cleanup() {
+    S.instances.filter(i => !['shutting-down','terminated'].includes(i.state)).forEach(i => { i.state = 'shutting-down'; i.t = T.term; });
+    if (S.asg) { log(null, 'info', 'aws autoscaling delete-auto-scaling-group --auto-scaling-group-name web-asg --force-delete'); S.asg = null; }
+    if (S.alb) { log(null, 'info', 'aws elbv2 delete-load-balancer --load-balancer-arn arn:aws:elasticloadbalancing:…:loadbalancer/app/web-alb'); S.alb = null; }
+    if (S.rds) { log(null, 'info', 'aws rds delete-db-instance --db-instance-identifier web-db --final-db-snapshot-identifier web-db-final'); S.rds = null; }
+    S.dns = { target:null, stale:0, staleTarget:null };
+    log('Recursos con coste eliminados. La VPC, las subredes, el Internet Gateway y los Security Groups son gratuitos y se pueden conservar.', 'ok');
+  },
+};
+function byId(id) { return S.instances.find(i => i.id === id); }
+// Redibuja un panel solo si cambia, sin cerrar un desplegable abierto y devolviendo el foco al mismo control.
+function setHTML(el, html) {
+  if (el.dataset.html === html) return;
+  const a = document.activeElement, inside = a && el.contains(a);
+  if (inside && a.tagName === 'SELECT') return;
+  const key = inside ? (a.dataset.act || a.dataset.sg || a.dataset.view || a.id) : null;
+  el.innerHTML = html; el.dataset.html = html;
+  if (key) { const n = [...el.querySelectorAll('[data-act],[data-sg],[data-view],[id]')].find(x => (x.dataset.act || x.dataset.sg || x.dataset.view || x.id) === key); if (n && !n.disabled) n.focus(); }
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  SIMULACIÓN (cada 250 ms reales = 15 s simulados; 1 s real = 1 min)
+// ════════════════════════════════════════════════════════════════════
+const DT = 0.25;
+function step() {
+  if (S.paused) return;
+  S.time += DT;
+  if (S.peak > 0) S.peak = Math.max(0, S.peak - DT);
+
+  // Ciclo de vida de las instancias
+  for (const i of S.instances) {
+    if (i.rebooting) i.rebooting = Math.max(0, i.rebooting - DT);
+    if (i.t > 0) { i.t -= DT; if (i.t > 0) continue; i.t = 0;
+      if (i.state === 'pending') {
+        i.state = 'running'; i.runFor = 0; i.ip = `${[3,13,15,18,35,52][hex(1).charCodeAt(0)%6]}.${rand(1,254)}.${rand(1,254)}.${rand(1,254)}`;
+        log(`${i.id} running · IP pública ${i.ip}`, 'ok');
+        if (!S.alb && !S.dns.target) { S.dns.target = i.id; log(`DNS: www.miweb.es → ${i.ip}`, 'info'); }
+        else if (!S.alb && S.dns.staleTarget === i.id) log(`⚠ ${i.id} ha vuelto con OTRA IP (${i.ip}): el DNS aún apunta a la antigua. Actualízalo (o usa una IP elástica o un balanceador).`, 'err');
+      } else if (i.state === 'stopping') {
+        i.state = 'stopped'; log(`${i.id} detenida. No pagas cómputo, pero sí su disco EBS. La IP pública se ha liberado.`, 'info');
+        if (S.dns.target === i.id) { S.dns.staleTarget = i.id; S.dns.target = null; }
+      } else if (i.state === 'shutting-down') {
+        i.state = 'terminated'; i.goneIn = 6; log(`${i.id} terminada.`, 'info');
+        if (S.dns.target === i.id) S.dns.target = null;
+        if (S.dns.staleTarget === i.id) S.dns.staleTarget = null;
+      }
+    }
+    if (i.state === 'running') i.runFor += DT;
+    if (i.state === 'terminated') i.goneIn -= DT;
+    // Health checks del balanceador
+    if (S.alb && i.state === 'running') i.unhealthyFor = (impaired(i) || i.rebooting || !S.sg.http) ? i.unhealthyFor + DT : 0;
+  }
+  S.instances = S.instances.filter(i => !(i.state === 'terminated' && i.goneIn <= 0));
+  if (S.dns.stale > 0) { S.dns.stale -= DT; if (S.dns.stale <= 0) { S.dns.target = S.dns.staleTarget; S.dns.staleTarget = null; log('DNS propagado: los usuarios vuelven a llegar al servidor.', 'ok'); } }
+  if (!S.alb && !S.dns.target && !S.dns.staleTarget) { const r = S.instances.find(running); if (r) { S.dns.target = r.id; log(`DNS: www.miweb.es → ${r.ip}`, 'info'); } }
+
+  // Balanceador y base de datos
+  if (S.alb && S.alb.state === 'provisioning') { S.alb.t -= DT; if (S.alb.t <= 0) { S.alb.state = 'active'; S.dns.target = null; S.dns.staleTarget = null; log(`Balanceador activo: ${S.alb.dns}. El DNS de la web apunta ahora al balanceador.`, 'ok'); } }
+  if (S.rds) {
+    if (S.rds.state === 'creating') { S.rds.t -= DT; if (S.rds.t <= 0) { S.rds.state = 'available'; log('Base de datos web-db disponible (primaria en la zona A, réplica en espera en la zona B).', 'ok'); } }
+    else if (S.rds.state === 'available' && S.azDown[S.rds.primary]) {
+      if (S.rds.multiAZ) { S.rds.state = 'failover'; S.rds.t = T.failover; log('RDS detecta la caída de la primaria: conmutación por error (failover) a la réplica…', 'err'); }
+    } else if (S.rds.state === 'failover') { S.rds.t -= DT; if (S.rds.t <= 0) { S.rds.primary = S.rds.primary === 'a' ? 'b' : 'a'; S.rds.state = 'available'; log(`Failover completado: la réplica de la zona ${S.rds.primary.toUpperCase()} es ahora la primaria. Mismo punto de conexión (endpoint) para la aplicación.`, 'ok'); } }
+  }
+  if (S.azDown.a) S.azDownFor += DT;
+
+  // Tráfico
+  const offered = S.region ? S.traffic * (S.peak > 0 ? 4 : 1) : 0;
+  const m = { offered, served:0, err:0, lat:0, cpu:0, reason:'', fail:{} };
+  S.instances.forEach(i => { i.load = 0; i.cpu = 0; });
+  const fail = (n, why) => { m.err += n; m.fail[why] = (m.fail[why] || 0) + n; };
+  if (offered > 0) {
+    if (!canNet()) fail(offered, 'net');
+    else {
+      let targets = [];
+      if (S.alb && S.alb.state === 'active') {
+        targets = S.instances.filter(i => running(i) && i.runFor >= T.grace && i.unhealthyFor < T.health);
+        if (!targets.length) fail(offered, 'noTarget');
+      } else {
+        const t = S.dns.target && byId(S.dns.target);
+        if (S.dns.staleTarget) fail(offered * (S.dns.stale > 0 ? 1 - S.dns.stale / T.dns : 1), 'dns');
+        const rest = offered - m.err;
+        if (t && t.state === 'running') targets = [t];
+        else if (rest > 0) fail(rest, S.instances.some(live) ? 'stopped' : 'noServer');
+      }
+      if (targets.length) {
+        // El ALB (algoritmo «menos peticiones pendientes») envía más tráfico a las instancias más capaces
+        const rest = offered - m.err, capSum = targets.reduce((a, i) => a + TYPES[i.type].cap, 0);
+        let wsum = 0, cpuSum = 0, servedSum = 0;
+        for (const i of targets) {
+          const share = rest * TYPES[i.type].cap / capSum;
+          i.load = share;
+          if (!S.sg.http) { fail(share, 'sg'); continue; }
+          if (impaired(i) || i.rebooting) { fail(share, 'down'); continue; }
+          const cap = TYPES[i.type].cap;
+          i.cpu = Math.min(100, share / cap * 100);
+          const ok = Math.min(share, cap);
+          if (share > ok) fail(share - ok, 'overload');
+          // Base de datos
+          if (S.rds) {
+            const dbOk = S.rds.state === 'available' && S.sg.db && !S.azDown[S.rds.primary];
+            if (!dbOk) { fail(ok, S.rds.state === 'creating' ? 'dbCreating' : !S.sg.db ? 'dbSg' : 'db'); continue; }
+          }
+          servedSum += ok; cpuSum += i.cpu * ok; wsum += ok;
+        }
+        m.served = servedSum;
+        const u = wsum ? Math.min(0.97, cpuSum / wsum / 100) : 0;
+        m.cpu = targets.reduce((a, i) => a + i.cpu, 0) / targets.length;
+        m.lat = REGIONS[S.region].lat + 18 + (S.alb ? 2 : 0) + (S.rds ? 4 : 0) + 12 * u / (1 - u);
+      }
+    }
+  }
+  m.errFrac = offered > 0 ? Math.min(1, m.err / offered) : 0;
+  m.reason = Object.entries(m.fail).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  S.m = m;
+
+  // Auto Scaling: sustituir instancias no saludables y política de CPU objetivo
+  if (S.asg) asgStep();
+
+  // Coste
+  S.cost += costPerHour() * DT / 60;
+
+  // Historial (2 min simulados = 480 muestras de 15 s → guardamos 1 de cada 4)
+  if (Math.round(S.time / DT) % 2 === 0) { S.hist.push({ o:m.offered, s:m.served, e:m.err, c:m.cpu }); if (S.hist.length > 120) S.hist.shift(); }
+
+  // Indicadores para las misiones
+  if (m.errFrac >= 0.1 && m.reason === 'overload') S.flags.overload = true;
+  const asgN = S.instances.filter(i => i.asg && running(i)).length;
+  if (S.asg && asgN >= 3) S.flags.asgScaled = true;
+  if (S.peak > 0 && S.asg && asgN >= 3 && m.errFrac < 0.05 && m.served > 0) S.flags.peakOk = true;
+  if (S.azDown.a && S.azDownFor >= 3 && m.errFrac < 0.05 && m.served > 0) S.flags.failSurvived = true;
+}
+function rand(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+
+function asgStep() {
+  const g = S.asg;
+  // 1) Sustitución de instancias no saludables (health check del ELB)
+  for (const i of S.instances) {
+    if (i.asg && i.state === 'running' && i.unhealthyFor >= T.health + 1) {
+      log(`Auto Scaling: ${i.id} no supera las comprobaciones de estado → se sustituye.`, 'err');
+      i.state = 'shutting-down'; i.t = T.term; i.unhealthyFor = 0;
+    }
+    if (i.asg && i.state === 'stopped') { i.state = 'shutting-down'; i.t = T.term; log(`Auto Scaling: ${i.id} está detenida → no saludable, se sustituye.`, 'err'); }
+  }
+  // 2) Política de seguimiento de objetivo (CPU media 60 %)
+  g.cool = Math.max(0, g.cool - DT);
+  const inService = S.instances.filter(i => i.asg && running(i) && !impaired(i));
+  const active = S.instances.filter(i => i.asg && ['pending','running'].includes(i.state) && !(i.state === 'running' && impaired(i)));
+  if (inService.length && g.cool === 0) {
+    const avg = inService.reduce((a, i) => a + i.cpu, 0) / inService.length;
+    if (avg > g.target + 10) {
+      const want = Math.min(g.max, Math.ceil(inService.length * avg / g.target));
+      if (want > g.desired) { log(`Alarma CPU media ${fmt(avg)} % > 60 % → capacidad deseada ${g.desired} → ${want}.`, 'info'); g.desired = want; g.cool = 2; }
+      g.lowFor = 0;
+    } else if (avg < g.target - 25) {
+      g.lowFor += DT;
+      if (g.lowFor >= 8 && g.desired > g.min) { g.desired--; g.lowFor = 0; g.cool = 2; log(`CPU media baja (${fmt(avg)} %) → reducción a ${g.desired} instancias (escalado hacia dentro).`, 'info'); }
+    } else g.lowFor = 0;
+  }
+  if (g.desired < g.min) g.desired = g.min;
+  // 3) Ajustar al número deseado, repartiendo entre zonas sanas
+  let n = active.length;
+  while (n < g.desired) {
+    const zones = ['a','b'].filter(z => !S.azDown[z]);
+    if (!zones.length) break;
+    zones.sort((x, y) => active.filter(i => i.az === x).length - active.filter(i => i.az === y).length);
+    const i = A.launch(zones[0], 't3.small', true);
+    if (!i) break;
+    i.asg = true; active.push(i); n++;
+  }
+  if (n > g.desired) {
+    const victim = active.filter(i => i.state === 'running').sort((x, y) => inAZ(y.az).length - inAZ(x.az).length)[0];
+    if (victim) { victim.state = 'shutting-down'; victim.t = T.term; log(`Auto Scaling termina ${victim.id} (sobra capacidad).`, 'info'); }
+  }
+}
+
+function costPerHour() {
+  if (!S.region) return 0;
+  const k = REGIONS[S.region].mult;
+  let c = 0;
+  for (const i of S.instances) {
+    if (['pending','running','stopping','shutting-down'].includes(i.state)) c += TYPES[i.type].price + PRICE.ebs;
+    else if (i.state === 'stopped') c += PRICE.ebs;
+  }
+  if (S.alb) c += PRICE.alb;
+  if (S.rds) c += PRICE.rds * (S.rds.multiAZ ? 2 : 1);
+  return c * k;
+}
+function costBreakdown() {
+  const k = S.region ? REGIONS[S.region].mult : 1;
+  const ec2 = S.instances.filter(i => ['pending','running','stopping','shutting-down'].includes(i.state)).reduce((a, i) => a + TYPES[i.type].price, 0) * k;
+  const ebs = S.instances.filter(i => i.state !== 'terminated').length * PRICE.ebs * k;
+  return [['EC2 (cómputo)', ec2], ['EBS (discos)', ebs], ['Balanceador (ALB)', S.alb ? PRICE.alb * k : 0], ['RDS Multi-AZ', S.rds ? PRICE.rds * 2 * k : 0]];
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  MISIONES
+// ════════════════════════════════════════════════════════════════════
+const btn = (label, act, opts = {}) => `<button class="btn ${opts.cls || ''}" data-act="${act}" ${opts.dis ? 'disabled' : ''} ${opts.title ? `title="${opts.title}"` : ''}>${label}</button>`;
+const typeSelect = () => `<select id="typeSel" aria-label="Tipo de instancia">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === S.typeSel ? 'selected' : ''}>${k} · ${v.desc} · ${fmt(v.price, 4)} $/h</option>`).join('')}</select>`;
+
+const MISSIONS = [
+  { title:'Elige una región',
+    concept:`AWS tiene más de 30 <b>regiones</b> por el mundo. Cada región tiene normalmente 3 o más <b>zonas de disponibilidad (AZ)</b>: uno o varios centros de datos separados físicamente, con energía y red propias, unidos por enlaces de baja latencia. La región se elige por <b>cercanía</b> a los usuarios (latencia), <b>precio</b>, servicios disponibles y <b>normativa</b> (con el RGPD, muchos datos deben quedarse en la UE). En el laboratorio usaremos 2 zonas.`,
+    goal:'Tus usuarios están en España. Elige dónde desplegar tu web:',
+    actions:() => Object.entries(REGIONS).map(([k, r]) => `<div style="margin:6px 0">${btn(`${k} · ${r.name}`, `region:${k}`, { cls:'aws', dis:!!S.region })}<div style="font-size:12px;color:var(--muted);margin:2px 0 0 4px">≈ ${r.lat} ms desde España · precio ×${fmt(r.mult, 2)} · ${r.note}</div></div>`).join(''),
+    checks:[['Región elegida', () => !!S.region]] },
+  { title:'Crea tu red privada (VPC)',
+    concept:`Una <b>VPC</b> (Virtual Private Cloud) es tu red privada y aislada dentro de la región. Le das un rango de IP privadas en notación CIDR: <code>10.0.0.0/16</code> = 65.536 direcciones. Dentro creas <b>subredes</b>, cada una en <b>una sola</b> zona: <code>10.0.1.0/24</code> = 256 direcciones (AWS reserva 5). Una subred es <b>pública</b> si su tabla de rutas envía <code>0.0.0.0/0</code> (todo Internet) a un <b>Internet Gateway</b>.`,
+    goal:'Crea la VPC, una subred pública en cada zona y conéctala a Internet.',
+    actions:() => btn('1 · Crear VPC 10.0.0.0/16', 'vpc', { cls:'aws', dis:!S.region || S.vpc }) + ' ' + btn('2 · Crear 2 subredes públicas', 'pubSubnets', { cls:'aws', dis:!S.vpc || S.pub }) + ' ' + btn('3 · Internet Gateway + ruta', 'igw', { cls:'aws', dis:!S.pub || S.igw }),
+    checks:[['VPC creada', () => !!S.vpc], ['Subred pública en cada zona', () => !!S.pub], ['Internet Gateway y ruta 0.0.0.0/0', () => !!S.igw]] },
+  { title:'Lanza un servidor (EC2)',
+    concept:`<b>Amazon EC2</b> alquila máquinas virtuales llamadas <b>instancias</b>. Eliges una <b>AMI</b> (imagen con el sistema operativo y tu software), un <b>tipo de instancia</b> (CPU y memoria) y la subred. Las instancias Linux bajo demanda se pagan <b>por segundo</b> (mínimo 60 s) mientras están en marcha. Instancias de clientes distintos comparten servidores físicos, aisladas por el hipervisor <b>Nitro</b>.`,
+    goal:'Lanza una instancia t3.micro en la zona A. Fíjate en lo que les pasa a los usuarios cuando arranca.',
+    actions:() => `<div class="btns">${typeSelect()}</div>` + btn('🚀 Lanzar en zona A', 'launch:a', { cls:'aws', dis:!S.igw }) + ' ' + btn('🚀 Lanzar en zona B', 'launch:b', { dis:!S.igw }),
+    checks:[['Una instancia en estado running', () => S.instances.some(running)]] },
+  { title:'Abre el cortafuegos (Security Group)',
+    concept:`¿La web no responde? Un <b>Security Group</b> es un cortafuegos virtual <b>con estado</b> que protege la instancia. Por defecto <b>bloquea toda la entrada</b> y permite toda la salida, y solo admite reglas de <b>permiso</b>. Abre únicamente lo necesario: HTTP (80) para todo el mundo y SSH (22, administración) <b>solo desde tu IP</b>.`,
+    goal:'Configura las reglas de entrada del Security Group web.',
+    actions:sgRulesHtml,
+    checks:[['HTTP 80 abierto a Internet', () => S.sg.http], ['SSH NO abierto a todo el mundo', () => !S.sg.sshWorld], ['Los usuarios reciben la web (errores &lt; 5 %)', () => S.m.served > 0 && S.m.errFrac < 0.05]] },
+  { title:'Aguanta la carga: escalado vertical',
+    concept:`Cada instancia tiene una capacidad limitada. Si llegan más peticiones de las que puede atender, la CPU llega al 100 %, la latencia se dispara y aparecen <b>errores</b>. El <b>escalado vertical</b> (pasar a una instancia más grande) exige <b>detenerla</b>: hay un corte de servicio y, al arrancar, su <b>IP pública cambia</b> (salvo que uses una IP elástica).`,
+    goal:'Sube el tráfico a 150 pet/s con el control de arriba. Después detén la instancia, cámbiala a <b>t3.medium</b> desde el Inspector y arráncala. Si cambia la IP, actualiza el DNS.',
+    actions:() => (S.dns.staleTarget && !S.dns.stale ? btn('🌐 Actualizar DNS a la nueva IP', 'dnsUpdate', { cls:'aws' }) : '') + `<p style="font-size:12.5px;color:var(--muted)">Selecciona la instancia en el diagrama para detenerla, cambiar su tipo y arrancarla.</p>`,
+    checks:[['Has visto la sobrecarga (≥ 10 % de errores)', () => S.flags.overload], ['Has cambiado el tipo de instancia', () => S.flags.resized], ['Sirves ≥ 140 pet/s con errores &lt; 5 %', () => S.m.served >= 140 && S.m.errFrac < 0.05]] },
+  { title:'Reparte la carga: balanceador (ALB)',
+    concept:`El escalado vertical tiene techo y provoca cortes. Mejor escalar en <b>horizontal</b>: más instancias. Pero, sin nada que reparta el tráfico, los usuarios solo conocen la IP de una. Un <b>Application Load Balancer</b> es el punto de entrada único (un nombre DNS), reparte las peticiones entre las instancias de un <b>grupo de destino</b>, comprueba su salud (<b>health checks</b>) y deja de enviar tráfico a las que fallan. Se despliega en al menos dos zonas.`,
+    goal:'Crea el balanceador y ten al menos una instancia sana en cada zona.',
+    actions:() => btn('⚖️ Crear Application Load Balancer', 'alb', { cls:'aws', dis:!S.igw || S.alb }) + `<div class="btns">${typeSelect()}</div>` + btn('🚀 Lanzar en zona A', 'launch:a', { dis:!S.igw }) + ' ' + btn('🚀 Lanzar en zona B', 'launch:b', { cls:'aws', dis:!S.igw }),
+    checks:[['Balanceador activo', () => S.alb?.state === 'active'], ['Instancia sana en la zona A', () => healthyIn('a')], ['Instancia sana en la zona B', () => healthyIn('b')]] },
+  { title:'Elasticidad: Auto Scaling',
+    concept:`Un <b>grupo de Auto Scaling</b> mantiene entre un mínimo y un máximo de instancias y <b>sustituye las que fallan</b>. Con una política de seguimiento de objetivo («mantener la CPU media al 60 %»), <b>añade</b> instancias cuando sube la carga y las <b>retira</b> cuando baja. Eso es la <b>elasticidad</b>: tienes la capacidad que necesitas en cada momento y pagas solo por ella.`,
+    goal:'Crea el grupo (mín 2, máx 6, CPU 60 %), baja el tráfico a ~100 pet/s y lanza un pico ×4. Observa cómo crece y, al acabar el pico, cómo se reduce.',
+    actions:() => btn('📈 Crear grupo de Auto Scaling', 'asg', { cls:'aws', dis:!(S.alb?.state === 'active') || S.asg }) + ' ' + btn('⚡ Pico de tráfico ×4', 'peak', { dis:!S.asg }),
+    checks:[['Grupo de Auto Scaling creado', () => !!S.asg], ['Pico de tráfico lanzado', () => S.flags.peakUsed], ['El grupo ha escalado a ≥ 3 instancias', () => S.flags.asgScaled], ['Pico absorbido con errores &lt; 5 %', () => S.flags.peakOk]] },
+  { title:'Datos seguros: RDS en subred privada',
+    concept:`Los datos van en una base de datos <b>gestionada</b> (<b>Amazon RDS</b>) en <b>subredes privadas</b>, sin ruta a Internet. Solo los servidores web pueden conectarse: una regla de Security Group abre el puerto 3306 <b>únicamente desde el SG web</b>. AWS hace las copias de seguridad y los parches. Con <b>Multi-AZ</b> mantiene una réplica síncrona en otra zona que toma el control automáticamente si falla la principal (normalmente en 1-2 minutos).`,
+    goal:'Crea las subredes privadas y la base de datos, y permite que la web se conecte a ella.',
+    actions:() => btn('1 · Crear 2 subredes privadas', 'privSubnets', { cls:'aws', dis:!S.vpc || S.priv }) + ' ' + btn('2 · Crear RDS MySQL Multi-AZ', 'rds', { cls:'aws', dis:!S.priv || S.rds }) +
+      `<label class="chk" style="margin-top:8px"><input type="checkbox" data-sg="db" ${S.sg.db ? 'checked' : ''} ${S.rds ? '' : 'disabled'}> 3 · SG de la base de datos: permitir MySQL 3306 <b>solo desde el SG web</b></label>`,
+    checks:[['Subredes privadas', () => !!S.priv], ['Base de datos disponible (Multi-AZ)', () => S.rds?.state === 'available'], ['Puerto 3306 abierto solo a la web', () => S.sg.db], ['La web funciona con la base de datos', () => !!S.rds && S.m.served > 0 && S.m.errFrac < 0.05]] },
+  { title:'Alta disponibilidad: ¡cae una zona!',
+    concept:`«Todo falla, todo el tiempo» (Werner Vogels, CTO de Amazon). Las zonas de disponibilidad fallan de forma <b>independiente</b>: un corte eléctrico, una avería de red… Una arquitectura en varias zonas sobrevive: el <b>balanceador</b> deja de enviar tráfico a la zona caída, <b>Auto Scaling</b> lanza instancias nuevas en la zona sana y <b>RDS</b> conmuta a su réplica. Habrá unos instantes de errores y luego el servicio se recupera solo.`,
+    goal:'Provoca la caída de la zona A y comprueba que la web se recupera sin que hagas nada.',
+    actions:() => btn(S.azDown.a ? '🔌 Restaurar zona A' : '💥 Simular caída de la zona A', 'azFail', { cls:S.azDown.a ? '' : 'danger' }),
+    checks:[['Zona A caída', () => S.azDown.a || S.flags.failSurvived], ['Servicio recuperado con la zona A caída (errores &lt; 5 %)', () => S.flags.failSurvived]] },
+  { title:'La factura y la limpieza',
+    concept:`<b>Pago por uso</b>: cada recurso cuesta mientras existe. Una instancia <b>detenida</b> no paga cómputo, pero sí su disco EBS; <b>terminarla</b> lo elimina todo. Configura <b>AWS Budgets</b> para recibir alertas de gasto.<br><br><b>Modelo de responsabilidad compartida</b>: AWS protege <i>la</i> nube (edificios, hardware, red, hipervisor). Tú proteges lo que pones <i>en</i> la nube: sistema operativo y parches, Security Groups, datos y cifrado, usuarios y permisos (<b>IAM</b>).`,
+    goal:'Revisa el desglose del coste y, como en un laboratorio real, elimina lo que cuesta dinero.',
+    actions:() => `<table style="width:100%;font-size:12.5px;border-collapse:collapse">${costBreakdown().map(([k, v]) => `<tr><td style="padding:2px 0">${k}</td><td style="text-align:right" class="mono">${fmt(v, 4)} $/h</td><td style="text-align:right;color:var(--muted)" class="mono">${fmt(v * 730, 2)} $/mes</td></tr>`).join('')}</table>` +
+      `<div class="btns">${btn('✔ He revisado los costes', 'billSeen', { dis:S.flags.billSeen })} ${btn('🧹 Eliminar recursos con coste', 'cleanup', { cls:'danger', dis:!S.flags.billSeen })}</div>`,
+    checks:[['Costes revisados', () => S.flags.billSeen], ['Coste por hora a 0 (recursos eliminados)', () => S.flags.billSeen && costPerHour() < 1e-6 && S.flags.everBuilt]] },
+];
+function healthyIn(az) { return S.alb?.state === 'active' && S.instances.some(i => i.az === az && running(i) && i.runFor >= T.grace && i.unhealthyFor < T.health && !impaired(i)); }
+function sgRulesHtml() {
+  const r = (k, label, warn) => `<label class="chk"><input type="checkbox" data-sg="${k}" ${S.sg[k] ? 'checked' : ''}> ${label}${warn ? ` <span style="color:var(--err)">${warn}</span>` : ''}</label>`;
+  return `<div class="sgrules"><div style="font-size:12px;color:var(--muted)">Reglas de entrada de <code>${S.sg.id}</code> (web):</div>
+    ${r('http', 'HTTP · TCP 80 · desde 0.0.0.0/0 (todo Internet)')}
+    ${r('sshMyIp', 'SSH · TCP 22 · desde 203.0.113.25/32 (tu IP)')}
+    ${r('sshWorld', 'SSH · TCP 22 · desde 0.0.0.0/0', '⚠ peligroso')}</div>`;
+}
+const missionDone = (k) => MISSIONS[k].checks.every(([, f]) => f());
+
+// ════════════════════════════════════════════════════════════════════
+//  INTERFAZ
+// ════════════════════════════════════════════════════════════════════
+function renderMissions() {
+  // Avanzar la misión activa cuando se completa
+  while (S.mission < MISSIONS.length && missionDone(S.mission)) {
+    log(`✅ Misión ${S.mission + 1} completada: ${MISSIONS[S.mission].title}.`, 'ok');
+    if (S.view === S.mission) S.view = Math.min(S.mission + 1, MISSIONS.length - 1);
+    S.mission++;
+  }
+  $('mlist').innerHTML = MISSIONS.map((m, k) => {
+    const st = k < S.mission ? 'done' : k === S.mission ? 'active' : (S.free ? '' : 'locked');
+    return `<button class="mchip ${st} ${k === S.view ? 'view' : ''}" data-view="${k}" role="tab" aria-selected="${k === S.view}" title="${m.title}" ${st === 'locked' ? 'disabled' : ''}>${k < S.mission ? '✓' : k + 1}</button>`;
+  }).join('');
+  const k = S.view, M = MISSIONS[k];
+  const doneAll = S.mission >= MISSIONS.length;
+  const html = `<div class="tag">Misión ${k + 1} de ${MISSIONS.length}</div><h3>${M.title}</h3>
+    <div class="concept">${M.concept}</div>
+    <div class="goal">🎯 ${M.goal}</div>
+    <div class="acts">${M.actions()}</div>
+    <ul class="checks">${M.checks.map(([l, f]) => `<li class="${f() ? 'ok' : ''}">${l}</li>`).join('')}</ul>
+    ${k < S.mission ? `<div class="donebox">✓ Misión completada. ${k + 1 < MISSIONS.length ? `<button class="btn small" data-view="${Math.min(S.mission, MISSIONS.length - 1)}">Ir a la misión ${Math.min(S.mission, MISSIONS.length - 1) + 1} →</button>` : ''}</div>` : ''}
+    ${doneAll && k === MISSIONS.length - 1 ? '<div class="donebox">🎓 ¡Laboratorio completado! Has desplegado una arquitectura web en alta disponibilidad, elástica y segura, y la has desmontado sin dejar gastos. Activa el <b>modo libre</b> para experimentar.</div>' : ''}`;
+  setHTML($('mission'), html);
+  setHTML($('freeActions'), S.free ? freeActionsHtml() : '');
+}
+function freeActionsHtml() {
+  return `<div class="btns">${btn('VPC', 'vpc', { dis:!S.region || S.vpc })}${btn('Subredes públicas', 'pubSubnets', { dis:!S.vpc || S.pub })}${btn('Internet GW', 'igw', { dis:!S.pub || S.igw })}${btn('ALB', 'alb', { dis:!S.igw || S.alb })}${btn('Auto Scaling', 'asg', { dis:!(S.alb?.state === 'active') || S.asg })}${btn('Subredes privadas', 'privSubnets', { dis:!S.vpc || S.priv })}${btn('RDS', 'rds', { dis:!S.priv || S.rds })}</div>
+    <div class="btns">${typeSelect()} ${btn('+ EC2 zona A', 'launch:a', { dis:!S.igw })}${btn('+ EC2 zona B', 'launch:b', { dis:!S.igw })}</div>${sgRulesHtml()}
+    <label class="chk"><input type="checkbox" data-sg="db" ${S.sg.db ? 'checked' : ''}> MySQL 3306 desde el SG web</label>`;
+}
+
+// ── Diagrama SVG ──
+const L = { users:{x:500,y:34}, igw:{x:500,y:112}, alb:{x:500,y:172}, az:{a:[70,490], b:[510,930]}, pubY:[232,402], privY:[424,600] };
+function instPos(i) {
+  const list = S.instances.filter(x => x.az === i.az);
+  const k = list.indexOf(i), col = k % 3, row = Math.floor(k / 3);
+  return { x:L.az[i.az][0] + 22 + col * 133, y:L.pubY[0] + 34 + row * 66, w:118, h:56 };
+}
+function rdsPos(az) { return { x:L.az[az][0] + 105, y:L.privY[0] + 50, w:210, h:84 }; }
+const STATE_COL = { pending:'#ffb84d', running:'#3ecf8e', stopping:'#9aa6bd', stopped:'#6b778f', 'shutting-down':'#ff5c5c', terminated:'#ff5c5c' };
+
+function renderDiagram() {
+  const svg = $('diagram');
+  $('emptyHint').style.display = S.region ? 'none' : '';
+  const sel = (k) => S.sel === k ? 'sel' : '';
+  let h = '';
+  // Usuarios
+  const nUsers = Math.min(9, Math.max(1, Math.round(Math.log2(1 + S.traffic * (S.peak ? 4 : 1)))));
+  h += `<g class="el ${sel('users')}" data-sel="users">`;
+  for (let k = 0; k < nUsers; k++) { const x = L.users.x - (nUsers - 1) * 13 + k * 26; h += `<g transform="translate(${x},${L.users.y})"><circle cy="-8" r="6" fill="#9aa6bd"/><path d="M-9 8 a9 9 0 0 1 18 0 z" fill="#9aa6bd"/></g>`; }
+  h += `<rect class="hl" x="${L.users.x - 130}" y="8" width="260" height="42" rx="8" fill="transparent" stroke="transparent"/><text class="lbl" x="${L.users.x + 140}" y="${L.users.y + 4}">Usuarios en Internet${S.peak ? ' · ⚡ pico ×4' : ''}</text></g>`;
+  if (!S.region) { svg.innerHTML = h + `<g id="dots"></g>`; return; }
+  // Región
+  h += `<g class="el ${sel('region')}" data-sel="region"><rect class="hl" x="20" y="66" width="960" height="566" rx="14" fill="rgba(255,153,0,.03)" stroke="#ff9900" stroke-dasharray="7 5" stroke-width="1.4"/>
+    <text class="lbl b" x="34" y="86" fill="#ffb84d">Región ${S.region} · ${REGIONS[S.region].name}</text></g>`;
+  // Zonas de disponibilidad
+  for (const az of ['a','b']) {
+    const [x0, x1] = L.az[az];
+    const down = S.azDown[az];
+    h += `<g class="el ${sel('az' + az)}" data-sel="az${az}"><rect class="hl" x="${x0}" y="196" width="${x1 - x0}" height="420" rx="10" fill="${down ? 'rgba(255,92,92,.08)' : 'rgba(138,180,255,.03)'}" stroke="${down ? '#ff5c5c' : '#8ab4ff'}" stroke-dasharray="4 4"/>
+      <text class="lbl b" x="${x0 + 12}" y="214" fill="${down ? '#ff8a8a' : '#a9c6ff'}">Zona de disponibilidad ${azName(az)}${down ? ' · 💥 CAÍDA' : ''}</text></g>`;
+  }
+  // VPC
+  if (S.vpc) h += `<g class="el ${sel('vpc')}" data-sel="vpc"><rect class="hl" x="48" y="100" width="904" height="524" rx="12" fill="none" stroke="#a78bfa" stroke-width="1.6"/><text class="lbl b" x="62" y="124" fill="#c4b5fd">VPC ${S.vpc.id} · 10.0.0.0/16</text></g>`;
+  // Subredes
+  for (const az of ['a','b']) {
+    const [x0, x1] = L.az[az];
+    if (S.pub) h += `<g class="el ${sel('pub' + az)}" data-sel="pub${az}"><rect class="hl" x="${x0 + 10}" y="${L.pubY[0]}" width="${x1 - x0 - 20}" height="${L.pubY[1] - L.pubY[0]}" rx="8" fill="rgba(62,207,142,.06)" stroke="#3ecf8e"/><text class="lbl" x="${x0 + 22}" y="${L.pubY[0] + 18}" fill="#7ee2b4">Subred pública 10.0.${az === 'a' ? 1 : 2}.0/24${S.igw ? '' : ' (aún sin salida a Internet)'}</text></g>`;
+    if (S.priv) h += `<g class="el ${sel('priv' + az)}" data-sel="priv${az}"><rect class="hl" x="${x0 + 10}" y="${L.privY[0]}" width="${x1 - x0 - 20}" height="${L.privY[1] - L.privY[0]}" rx="8" fill="rgba(90,169,255,.06)" stroke="#5aa9ff"/><text class="lbl" x="${x0 + 22}" y="${L.privY[0] + 18}" fill="#9cc9ff">Subred privada 10.0.${az === 'a' ? 11 : 12}.0/24 · sin ruta a Internet</text></g>`;
+  }
+  // Internet Gateway
+  if (S.igw) h += `<g class="el ${sel('igw')}" data-sel="igw"><rect class="hl" x="${L.igw.x - 62}" y="${L.igw.y - 14}" width="124" height="28" rx="6" fill="#2a1f4d" stroke="#a78bfa"/><text x="${L.igw.x}" y="${L.igw.y + 4}" text-anchor="middle" font-size="12" fill="#e0d7ff" font-weight="700">Internet Gateway</text></g>`;
+  // Balanceador
+  if (S.alb) h += `<g class="el ${sel('alb')}" data-sel="alb" opacity="${S.alb.state === 'active' ? 1 : .55}"><rect class="hl" x="160" y="${L.alb.y - 16}" width="680" height="32" rx="7" fill="#3a2a07" stroke="#ff9900"/><text x="500" y="${L.alb.y + 5}" text-anchor="middle" font-size="12.5" fill="#ffd699" font-weight="700">Application Load Balancer · web-alb ${S.alb.state === 'active' ? '' : '(aprovisionando…)'}</text></g>`;
+  if (S.asg) h += `<g class="el ${sel('asg')}" data-sel="asg"><rect class="hl" x="60" y="${L.pubY[0] - 6}" width="880" height="${L.pubY[1] - L.pubY[0] + 12}" rx="10" fill="none" stroke="#ff9900" stroke-dasharray="10 4" stroke-width="1.3"/><text class="lbl" x="930" y="${L.pubY[1] + 2}" text-anchor="end" fill="#ffb84d">Auto Scaling web-asg · deseado ${S.asg.desired} (mín 2 · máx 6)</text></g>`;
+  // Instancias
+  for (const i of S.instances) {
+    const p = instPos(i), col = STATE_COL[i.state], imp = impaired(i) && live(i);
+    const unhealthy = S.alb && i.state === 'running' && i.unhealthyFor >= T.health;
+    const state = i.rebooting ? 'rebooting' : i.state;
+    h += `<g class="el ${sel(i.id)}" data-sel="${i.id}" opacity="${i.state === 'terminated' ? .35 : 1}">
+      <rect class="hl" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="7" fill="#1b2439" stroke="${imp ? '#ff5c5c' : col}" stroke-width="1.5"/>
+      <rect x="${p.x + 6}" y="${p.y + 6}" width="26" height="26" rx="4" fill="#ff9900"/><text x="${p.x + 19}" y="${p.y + 23}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1a1200">EC2</text>
+      <text x="${p.x + 38}" y="${p.y + 17}" font-size="11" fill="#e6ebf5" font-weight="700">${i.type}${i.asg ? ' ·ASG' : ''}</text>
+      <text x="${p.x + 38}" y="${p.y + 30}" font-size="10.5" fill="${imp ? '#ff8a8a' : col}">${imp ? '⚠ sin respuesta' : state}${unhealthy && !imp ? ' ✕' : ''}</text>
+      <rect x="${p.x + 6}" y="${p.y + 40}" width="${p.w - 12}" height="8" rx="4" fill="#2a3450"/>
+      <rect x="${p.x + 6}" y="${p.y + 40}" width="${(p.w - 12) * i.cpu / 100}" height="8" rx="4" fill="${i.cpu > 90 ? '#ff5c5c' : i.cpu > 65 ? '#ffb84d' : '#3ecf8e'}"/>
+      ${i.state === 'running' && !i.rebooting ? `<text x="${p.x + p.w - 6}" y="${p.y + 17}" text-anchor="end" font-size="10" fill="#9aa6bd">${fmt(i.cpu)}%</text>` : ''}
+    </g>`;
+  }
+  // RDS
+  if (S.rds) for (const az of ['a','b']) {
+    const p = rdsPos(az), primary = S.rds.primary === az, st = S.rds.state;
+    const down = S.azDown[az];
+    const label = st === 'creating' ? 'creando…' : st === 'failover' ? (primary ? '✕ caída · failover…' : 'promocionando…') : down ? '✕ zona caída' : primary ? 'PRIMARIA · lectura/escritura' : 'RÉPLICA en espera (síncrona)';
+    h += `<g class="el ${sel('rds')}" data-sel="rds" opacity="${st === 'creating' ? .55 : 1}">
+      <rect class="hl" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="9" fill="#13233d" stroke="${down ? '#ff5c5c' : primary ? '#5aa9ff' : '#3c6aa3'}" stroke-width="${primary ? 2 : 1.2}" ${primary ? '' : 'stroke-dasharray="5 3"'}/>
+      <ellipse cx="${p.x + 30}" cy="${p.y + 26}" rx="16" ry="6" fill="#5aa9ff"/><rect x="${p.x + 14}" y="${p.y + 26}" width="32" height="26" fill="#5aa9ff"/><ellipse cx="${p.x + 30}" cy="${p.y + 52}" rx="16" ry="6" fill="#3d8be0"/>
+      <text x="${p.x + 56}" y="${p.y + 30}" font-size="12" font-weight="700" fill="#e6ebf5">RDS MySQL · db.t3.micro</text>
+      <text x="${p.x + 56}" y="${p.y + 48}" font-size="11" fill="${down ? '#ff8a8a' : '#9cc9ff'}">${label}</text>
+    </g>`;
+    if (az === 'a' && st !== 'creating') h += `<line x1="${rdsPos('a').x + rdsPos('a').w}" y1="${p.y + p.h / 2}" x2="${rdsPos('b').x}" y2="${p.y + p.h / 2}" stroke="#5aa9ff" stroke-dasharray="3 4" opacity=".7"/><text x="${(rdsPos('a').x + rdsPos('a').w + rdsPos('b').x) / 2}" y="${p.y + p.h / 2 - 6}" text-anchor="middle" font-size="10" fill="#9cc9ff">replicación</text>`;
+  }
+  svg.innerHTML = h + `<g id="dots"></g>`;
+}
+
+// ── Puntos de tráfico animados ──
+const dots = [];
+let dotAcc = 0;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function spawnDots(dtReal) {
+  if (reduced || S.paused || !S.region || S.m.offered <= 0) return;
+  dotAcc += dtReal * Math.min(14, 2 + Math.log2(1 + S.m.offered) * 1.6);
+  while (dotAcc >= 1) { dotAcc--; makeDot(); }
+}
+function makeDot() {
+  const m = S.m, x0 = L.users.x + (Math.random() - .5) * 200;
+  const pts = [[x0, L.users.y + 14]];
+  const fails = Object.entries(m.fail);
+  let why = null;
+  if (Math.random() < m.errFrac && fails.length) {
+    let r = Math.random() * m.err;
+    for (const [k, v] of fails) { if ((r -= v) <= 0) { why = k; break; } }
+    why = why || fails[0][0];
+  }
+  if (!canNet() || why === 'net') { pts.push([L.igw.x + (Math.random() - .5) * 60, S.vpc ? 100 : 66]); return addDot(pts, true); }
+  pts.push([L.igw.x, L.igw.y]);
+  if (S.alb?.state === 'active') pts.push([L.alb.x + (Math.random() - .5) * 300, L.alb.y]);
+  if (['dns', 'noServer', 'stopped', 'noTarget'].includes(why)) { pts.push([pts.at(-1)[0], pts.at(-1)[1] + 40]); return addDot(pts, true); }
+  const cands = S.instances.filter(i => i.load > 0);
+  const t = cands.length ? cands[Math.floor(Math.random() * cands.length)] : null;
+  if (!t) return addDot(pts, true);
+  const p = instPos(t);
+  if (why === 'sg') { pts.push([p.x + p.w / 2, p.y - 6]); return addDot(pts, true); }
+  pts.push([p.x + p.w / 2, p.y + p.h / 2]);
+  if (why === 'overload' || why === 'down') return addDot(pts, true);
+  if (S.rds && S.rds.state !== 'creating') {
+    const r = rdsPos(S.rds.primary);
+    pts.push([r.x + r.w / 2, r.y + r.h / 2]);
+  }
+  addDot(pts, !!why);
+}
+function addDot(pts, bad) {
+  const layer = document.getElementById('dots'); if (!layer) return;
+  const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  c.setAttribute('r', 4); c.setAttribute('fill', bad ? '#ff5c5c' : '#3ecf8e');
+  layer.appendChild(c);
+  let len = 0; const seg = [];
+  for (let k = 1; k < pts.length; k++) { const d = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); seg.push(d); len += d; }
+  dots.push({ c, pts, seg, len, t:0, dur:0.9 + len / 700, bad });
+}
+function animateDots(dtReal) {
+  const layer = document.getElementById('dots');
+  for (let k = dots.length - 1; k >= 0; k--) {
+    const d = dots[k];
+    if (!d.c.isConnected) { if (layer) layer.appendChild(d.c); }
+    d.t += dtReal / d.dur;
+    if (d.t >= 1.25) { d.c.remove(); dots.splice(k, 1); continue; }
+    let s = Math.min(1, d.t) * d.len, j = 0;
+    while (j < d.seg.length - 1 && s > d.seg[j]) { s -= d.seg[j]; j++; }
+    const a = d.pts[j], b = d.pts[j + 1] || a, f = d.seg[j] ? Math.min(1, s / d.seg[j]) : 1;
+    d.c.setAttribute('cx', a[0] + (b[0] - a[0]) * f); d.c.setAttribute('cy', a[1] + (b[1] - a[1]) * f);
+    if (d.t > 1) { d.c.setAttribute('opacity', Math.max(0, 1 - (d.t - 1) * 4)); if (d.bad) d.c.setAttribute('r', 6); }
+  }
+}
+
+// ── Métricas, gráfica y alertas ──
+const REASONS = {
+  net:'Sin red: falta la VPC, la subred pública o el Internet Gateway (no hay ruta desde Internet).',
+  noServer:'No hay ningún servidor: lanza una instancia EC2.',
+  stopped:'El servidor al que apunta el DNS no está en marcha.',
+  dns:'El DNS apunta a una IP antigua: la instancia cambió de IP al detenerse y arrancar.',
+  sg:'El Security Group bloquea el puerto 80: las peticiones caducan (timeout).',
+  overload:'Sobrecarga: llegan más peticiones de las que la CPU puede atender.',
+  down:'Instancias en una zona caída o reiniciándose.',
+  noTarget:'El balanceador no tiene ningún destino sano (502/503).',
+  db:'La base de datos no está disponible (error 500).',
+  dbSg:'La web no puede conectar con la base de datos: el SG de RDS no permite el puerto 3306.',
+  dbCreating:'La base de datos aún se está creando.',
+};
+function renderMetrics() {
+  const m = S.m;
+  $('clock').textContent = `⏱ ${clockStr()} (1 s = 1 min)`;
+  $('mRps').textContent = fmt(m.served);
+  $('mRpsS').textContent = `servidas de ${fmt(m.offered)} pet/s`;
+  const ep = m.errFrac * 100;
+  $('mErr').textContent = fmt(ep, ep < 10 && ep > 0 ? 1 : 0) + ' %';
+  $('mErr').className = 'v ' + (m.offered === 0 ? '' : ep >= 5 ? 'err' : ep > 0 ? 'warn' : 'ok');
+  $('mErrS').textContent = m.err > 0 ? `${fmt(m.err)} pet/s fallan` : 'sin errores';
+  $('mLat').textContent = m.served > 0 ? fmt(m.lat) + ' ms' : '—';
+  $('mLat').className = 'v ' + (m.served > 0 ? (m.lat > 300 ? 'err' : m.lat > 120 ? 'warn' : 'ok') : '');
+  $('mCpu').textContent = m.served > 0 || m.cpu > 0 ? fmt(m.cpu) + ' %' : '—';
+  $('mCpu').className = 'v ' + (m.cpu > 90 ? 'err' : m.cpu > 65 ? 'warn' : '');
+  const nRun = S.instances.filter(running).length, nAll = S.instances.filter(i => i.state !== 'terminated').length;
+  $('mInst').textContent = `${nRun} en marcha · ${nAll} en total`;
+  const c = costPerHour();
+  $('mCost').textContent = fmt(c, 4) + ' $/h';
+  $('mCostS').textContent = `≈ ${fmt(c * 730, 2)} $/mes · acumulado ${fmt(S.cost, 4)} $`;
+  // Gráfica
+  const H = S.hist, W = 300, Hh = 86;
+  const maxR = Math.max(10, ...H.map(p => p.o));
+  const x = (k) => (k / 119) * W, y = (v) => Hh - 4 - (v / maxR) * (Hh - 10), yc = (v) => Hh - 4 - (v / 100) * (Hh - 10);
+  const line = (f) => H.map((p, k) => `${x(k + 120 - H.length).toFixed(1)},${f(p).toFixed(1)}`).join(' ');
+  $('chart').innerHTML = H.length < 2 ? '' :
+    `<polyline points="${line(p => y(p.s))}" fill="none" stroke="#3ecf8e" stroke-width="1.8"/>
+     <polyline points="${line(p => y(p.e))}" fill="none" stroke="#ff5c5c" stroke-width="1.8"/>
+     <polyline points="${line(p => yc(p.c))}" fill="none" stroke="#ff9900" stroke-width="1.2" stroke-dasharray="3 2"/>
+     <text x="2" y="10" font-size="9" fill="#6b778f">${fmt(maxR)} pet/s</text>`;
+  // Alertas
+  let al = '';
+  if (m.offered > 0 && m.errFrac > 0 && REASONS[m.reason]) al += `<div class="alert ${m.errFrac < 0.05 ? 'warn' : ''}">⚠ ${REASONS[m.reason]}</div>`;
+  if (S.sg.sshWorld) al += `<div class="alert">🔓 SSH abierto a todo Internet (0.0.0.0/0). Restríngelo a tu IP.</div>`;
+  if (S.dns.staleTarget && !S.dns.stale && !S.alb) al += `<div class="alert warn">🌐 La instancia cambió de IP. <button class="btn small" data-act="dnsUpdate">Actualizar DNS</button></div>`;
+  if (!al && m.served > 0) al = `<div class="alert ok">✓ La web funciona: ${fmt(m.served)} pet/s servidas.</div>`;
+  setHTML($('alerts'), al);
+}
+
+// ── Inspector ──
+const INFO = {
+  users:['Usuarios', 'Navegadores de todo el mundo que piden tu web. Ajusta el tráfico con el control de arriba.'],
+  region:['Región', 'Ubicación geográfica con varias zonas de disponibilidad independientes. Los recursos de una región no se copian solos a otras regiones.'],
+  aza:['Zona de disponibilidad', 'Uno o varios centros de datos con energía, refrigeración y red independientes. Repartir recursos entre zonas protege frente a la caída de una de ellas.'],
+  vpc:['VPC', 'Red virtual privada y aislada. Tú defines su rango de IP, sus subredes, sus tablas de rutas y sus puertas de enlace.'],
+  puba:['Subred pública', 'Subred cuya tabla de rutas envía 0.0.0.0/0 al Internet Gateway. Aquí van los recursos que reciben tráfico de Internet: el balanceador y los servidores web.'],
+  priva:['Subred privada', 'Sin ruta al Internet Gateway: nada de Internet puede iniciar una conexión hacia ella. Ideal para bases de datos.'],
+  igw:['Internet Gateway', 'Conecta la VPC con Internet. Es gratuito, escala solo y no es un punto único de fallo.'],
+  alb:['Application Load Balancer', 'Punto de entrada único. Reparte las peticiones HTTP entre las instancias sanas de varias zonas y les hace comprobaciones de estado.'],
+  asg:['Grupo de Auto Scaling', 'Mantiene el número de instancias entre el mínimo y el máximo, sustituye las no saludables y escala según la CPU media.'],
+  rds:['Amazon RDS (Multi-AZ)', 'Base de datos gestionada. La primaria atiende lecturas y escrituras; la réplica en otra zona recibe cada cambio de forma síncrona y la sustituye si falla.'],
+};
+function renderInspector() {
+  const k = S.sel, box = $('inspector');
+  let html;
+  if (!k) html = `<p style="color:var(--muted);margin:0">Haz clic en cualquier elemento del diagrama para ver qué es y qué puedes hacer con él.</p>`;
+  else if (k.startsWith('i-')) {
+    const i = byId(k);
+    if (!i) { S.sel = null; return renderInspector(); }
+    const t = TYPES[i.type];
+    const can = (st) => i.state === st;
+    html = `<h3>Instancia EC2</h3><dl class="kv">
+      <dt>ID</dt><dd class="mono">${i.id}</dd><dt>Estado</dt><dd style="color:${STATE_COL[i.state]}">${i.rebooting ? 'running (reiniciando)' : i.state}${impaired(i) && live(i) ? ' · ⚠ zona caída' : ''}</dd>
+      <dt>Tipo</dt><dd>${i.type} · ${t.desc}</dd><dt>Capacidad</dt><dd>${t.cap} pet/s (simulada)</dd>
+      <dt>Zona</dt><dd>${azName(i.az)}</dd><dt>IP pública</dt><dd class="mono">${i.ip && ['running','stopping'].includes(i.state) ? i.ip : '—'}</dd>
+      <dt>Carga</dt><dd>${fmt(i.load)} pet/s · CPU ${fmt(i.cpu)} %</dd><dt>Precio</dt><dd>${fmt(t.price * REGIONS[S.region].mult, 4)} $/h + disco</dd>
+      ${i.asg ? '<dt>Grupo</dt><dd>web-asg (gestionada por Auto Scaling)</dd>' : ''}</dl>
+      <div class="btns">${btn('⏹ Detener', 'stop:' + i.id, { dis:!can('running') })}${btn('▶ Iniciar', 'start:' + i.id, { dis:!can('stopped') })}${btn('↻ Reiniciar', 'reboot:' + i.id, { dis:!can('running') })}${btn('🗑 Terminar', 'terminate:' + i.id, { cls:'danger', dis:['shutting-down','terminated'].includes(i.state) })}</div>
+      <div class="btns"><select id="resizeSel" aria-label="Nuevo tipo">${Object.keys(TYPES).map(x => `<option ${x === (S.resizeTo || i.type) ? 'selected' : ''}>${x}</option>`).join('')}</select>${btn('Cambiar tipo', 'resize:' + i.id, { dis:!can('stopped'), title:'Solo con la instancia detenida' })}</div>
+      <p style="font-size:12px;color:var(--muted)"><b>Detener</b>: se apaga, conserva el disco EBS (sigue costando poco) y pierde la IP pública. <b>Reiniciar</b>: conserva IP y disco. <b>Terminar</b>: se elimina para siempre.</p>`;
+  } else {
+    const key = k.replace(/b$/, 'a');
+    const [title, txt] = INFO[key] || INFO[k] || ['', ''];
+    let extra = '';
+    if (k === 'region') extra = `<dl class="kv"><dt>Código</dt><dd>${S.region}</dd><dt>Latencia</dt><dd>≈ ${REGIONS[S.region].lat} ms desde España</dd></dl>`;
+    if (k === 'vpc') extra = `<dl class="kv"><dt>ID</dt><dd class="mono">${S.vpc.id}</dd><dt>CIDR</dt><dd>10.0.0.0/16 (65.536 IP)</dd><dt>Security Group web</dt><dd class="mono">${S.sg.id}</dd></dl>${sgRulesHtml()}`;
+    if (k === 'alb') extra = `<dl class="kv"><dt>DNS</dt><dd class="mono" style="word-break:break-all">${S.alb.dns}</dd><dt>Destinos sanos</dt><dd>${S.instances.filter(i => running(i) && i.unhealthyFor < T.health && i.runFor >= T.grace).length}</dd></dl>`;
+    if (k === 'asg') extra = `<dl class="kv"><dt>Deseado</dt><dd>${S.asg.desired}</dd><dt>Mín / máx</dt><dd>2 / 6</dd><dt>Política</dt><dd>CPU media 60 %</dd></dl>`;
+    if (k === 'rds') extra = `<dl class="kv"><dt>Estado</dt><dd>${S.rds.state}</dd><dt>Primaria</dt><dd>${azName(S.rds.primary)}</dd><dt>Endpoint</dt><dd class="mono" style="word-break:break-all">web-db.${hex(0)}c9xkq2.${S.region}.rds.amazonaws.com</dd></dl>`;
+    if (k === 'aza' || k === 'azb') extra = `<div class="btns">${k === 'aza' ? btn(S.azDown.a ? '🔌 Restaurar zona A' : '💥 Simular caída', 'azFail', { cls:'danger' }) : ''}</div>`;
+    html = `<h3>${title}</h3><p style="margin:4px 0">${txt}</p>${extra}`;
+  }
+  setHTML(box, html);
+}
+
+function renderAll() { renderMissions(); renderDiagram(); renderMetrics(); renderInspector(); updateToolbar(); }
+function updateToolbar() {
+  $('peakBtn').disabled = !S.region || S.peak > 0;
+  $('peakBtn').textContent = S.peak > 0 ? `⚡ Pico (${Math.ceil(S.peak)} min)` : '⚡ Pico ×4';
+  $('azBtn').disabled = !S.region || !S.vpc;
+  $('azBtn').textContent = S.azDown.a ? '🔌 Restaurar zona A' : '💥 Caída zona A';
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  EVENTOS
+// ════════════════════════════════════════════════════════════════════
+document.addEventListener('click', (e) => {
+  const v = e.target.closest('[data-view]');
+  if (v && !v.disabled) { S.view = +v.dataset.view; renderMissions(); return; }
+  const b = e.target.closest('[data-act]');
+  if (b && !b.disabled) {
+    const [name, arg] = b.dataset.act.split(':');
+    if (name === 'launch') A.launch(arg, S.typeSel);
+    else if (name === 'resize') A.resize(arg, S.resizeTo || byId(arg)?.type);
+    else if (A[name]) A[name](arg);
+    if (name === 'region') S.view = 1;
+    renderAll();
+    return;
+  }
+  const s = e.target.closest('[data-sel]');
+  if (s) { if (S.sel !== s.dataset.sel) S.resizeTo = null; S.sel = s.dataset.sel; renderAll(); }
+});
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'typeSel') { S.typeSel = e.target.value; e.target.blur(); renderAll(); return; }
+  if (e.target.id === 'resizeSel') { S.resizeTo = e.target.value; e.target.blur(); renderAll(); return; }
+  const sg = e.target.closest('[data-sg]');
+  if (sg) { A.sgRule(sg.dataset.sg, sg.checked); renderAll(); }
+});
+$('traffic').addEventListener('input', (e) => { S.traffic = +e.target.value; $('trafficOut').textContent = `${S.traffic} pet/s`; });
+$('peakBtn').addEventListener('click', () => { A.peak(); renderAll(); });
+$('azBtn').addEventListener('click', () => { A.azFail(); renderAll(); });
+$('pauseBtn').addEventListener('click', () => { S.paused = !S.paused; $('pauseBtn').textContent = S.paused ? '▶ Seguir' : '⏸ Pausa'; $('pauseBtn').setAttribute('aria-pressed', S.paused); });
+$('freeMode').addEventListener('change', (e) => { S.free = e.target.checked; renderAll(); });
+$('resetLab').addEventListener('click', () => { if (confirm('¿Reiniciar el laboratorio desde cero?')) reset(); });
+
+function reset() {
+  S = freshState();
+  S.free = $('freeMode').checked;
+  $('traffic').value = 20; $('trafficOut').textContent = '20 pet/s';
+  $('console').innerHTML = '';
+  dots.splice(0).forEach(d => d.c.remove());
+  log('Laboratorio listo. Sigue las misiones de la izquierda. 1 segundo real = 1 minuto simulado.', 'info');
+  renderAll();
+}
+
+// Bucles: simulación a 4 Hz, animación de tráfico a 60 fps
+reset();
+setInterval(() => { step(); renderAll(); }, DT * 1000);
+let last = performance.now();
+(function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!S.paused) { spawnDots(dt); animateDots(dt); }
+  requestAnimationFrame(frame);
+})(last);
+</script>
+<script src="../../shared/nav.js" data-pos="top-left"></script>
+</body>
+</html>

@@ -1,862 +1,912 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AWS Elastic Containers - Visualización Educativa</title>
-    <style>
-        body {
-            font-family: 'Arial', sans-serif;
-            margin: 0;
-            padding: 0;
-            background-color: #f5f5f5;
-            color: #333;
-        }
-        
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-        
-        h1 {
-            text-align: center;
-            color: #232f3e;
-            margin-bottom: 30px;
-        }
-        
-        .dashboard {
-            display: flex;
-            flex-direction: column;
-            gap: 30px;
-        }
-        
-        .control-panel {
-            background-color: #fff;
-            border-radius: 8px;
-            padding: 15px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        }
-        
-        .control-panel h2 {
-            margin-top: 0;
-            color: #232f3e;
-            border-bottom: 1px solid #eee;
-            padding-bottom: 10px;
-        }
-        
-        .button-group {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-        }
-        
-        button {
-            background-color: #ff9900;
-            color: #fff;
-            border: none;
-            border-radius: 4px;
-            padding: 8px 16px;
-            cursor: pointer;
-            font-weight: bold;
-            transition: background-color 0.2s;
-        }
-        
-        button:hover {
-            background-color: #ec7211;
-        }
-        
-        button:disabled {
-            background-color: #cccccc;
-            cursor: not-allowed;
-        }
-        
-        .visualization {
-            background-color: #fff;
-            border-radius: 8px;
-            padding: 15px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            position: relative;
-            height: 600px;
-            overflow: hidden;
-        }
-        
-        .aws-cloud {
-            position: absolute;
-            top: 20px;
-            left: 200px;
-            right: 20px;
-            bottom: 20px;
-            background-color: #232f3e;
-            border-radius: 16px;
-            padding: 20px;
-            color: white;
-        }
-        
-        .vpc {
-            position: absolute;
-            top: 70px;
-            left: 40px;
-            right: 40px;
-            bottom: 40px;
-            background-color: #143642;
-            border-radius: 12px;
-            padding: 15px;
-            border: 2px dashed #ff9900;
-        }
-        
-        .vpc-label {
-            position: absolute;
-            top: -10px;
-            left: 20px;
-            background-color: #ff9900;
-            color: #232f3e;
-            padding: 2px 10px;
-            border-radius: 4px;
-            font-weight: bold;
-            font-size: 14px;
-        }
-        
-        .cloud-label {
-            position: absolute;
-            top: -10px;
-            left: 20px;
-            background-color: #ffffff;
-            color: #232f3e;
-            padding: 2px 10px;
-            border-radius: 4px;
-            font-weight: bold;
-            font-size: 14px;
-        }
-        
-        .physical-servers {
-            display: flex;
-            justify-content: space-around;
-            height: calc(100% - 100px);
-            padding-top: 20px;
-        }
-        
-        .server {
-            width: 200px;
-            height: 360px;
-            background-color: #37515f;
-            border-radius: 8px;
-            border: 1px solid #4e6b79;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            position: relative;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
-        }
-        
-        .server-label {
-            background-color: #4e6b79;
-            color: white;
-            text-align: center;
-            padding: 5px;
-            font-weight: bold;
-            font-size: 14px;
-        }
-        
-        .server-hardware {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            height: 50px;
-            background-color: #1f3340;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 12px;
-            color: #bbbbbb;
-        }
-        
-        .container-area {
-            flex: 1;
-            padding: 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            overflow-y: auto;
-        }
-        
-        .container-box {
-            background-color: #ff9900;
-            border-radius: 6px;
-            padding: 8px;
-            color: #232f3e;
-            font-weight: bold;
-            font-size: 13px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            animation: pulse 2s infinite;
-            position: relative;
-            min-height: 50px;
-        }
-        
-        .container-box.running::before {
-            content: "";
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            width: 8px;
-            height: 8px;
-            background-color: #00c853;
-            border-radius: 50%;
-        }
-        
-        .container-box.stopped::before {
-            content: "";
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            width: 8px;
-            height: 8px;
-            background-color: #d50000;
-            border-radius: 50%;
-        }
-        
-        .local-pc {
-            position: absolute;
-            top: 250px;
-            left: 20px;
-            width: 150px;
-            height: 130px;
-            background-color: #f5f5f5;
-            border-radius: 8px;
-            border: 2px solid #232f3e;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-        
-        .pc-label {
-            background-color: #232f3e;
-            color: white;
-            text-align: center;
-            padding: 5px;
-            font-weight: bold;
-            font-size: 14px;
-        }
-        
-        .pc-screen {
-            flex: 1;
-            background-color: #263238;
-            margin: 10px;
-            border-radius: 4px;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        .pc-console {
-            position: absolute;
-            top: 5px;
-            left: 5px;
-            right: 5px;
-            bottom: 5px;
-            font-family: monospace;
-            font-size: 9px;
-            color: #00ff00;
-            overflow: hidden;
-            padding: 2px;
-        }
-        
-        .connection-line {
-            position: absolute;
-            background-color: #ff9900;
-            height: 2px;
-            opacity: 0;
-            transition: opacity 0.3s;
-        }
-        
-        @keyframes pulse {
-            0% { box-shadow: 0 0 0 0 rgba(255, 153, 0, 0.4); }
-            70% { box-shadow: 0 0 0 10px rgba(255, 153, 0, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(255, 153, 0, 0); }
-        }
-        
-        .data-packet {
-            position: absolute;
-            width: 8px;
-            height: 8px;
-            background-color: #ff9900;
-            border-radius: 50%;
-            display: none;
-        }
-        
-        .tooltip {
-            position: absolute;
-            background-color: rgba(0, 0, 0, 0.8);
-            color: white;
-            padding: 8px 12px;
-            border-radius: 4px;
-            font-size: 14px;
-            pointer-events: none;
-            max-width: 200px;
-            z-index: 1000;
-            display: none;
-        }
-        
-        .info-section {
-            background-color: #fff;
-            border-radius: 8px;
-            padding: 15px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        }
-        
-        .info-section h2 {
-            margin-top: 0;
-            color: #232f3e;
-            border-bottom: 1px solid #eee;
-            padding-bottom: 10px;
-        }
-        
-        .info-item {
-            margin-bottom: 15px;
-        }
-        
-        .info-item h3 {
-            color: #ff9900;
-            margin-bottom: 5px;
-        }
-        
-        .highlight {
-            color: #ff9900;
-            font-weight: bold;
-        }
-        
-        /* Elementos interactivos */
-        .interactive {
-            cursor: pointer;
-            transition: transform 0.2s;
-        }
-        
-        .interactive:hover {
-            transform: scale(1.05);
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS Learner Lab — Crea un Ubuntu Server en EC2 y conéctate por SSH</title>
+<meta name="description" content="Simulación del AWS Academy Learner Lab: lanzar una instancia EC2 Ubuntu Server con el par de claves vockey, configurar el grupo de seguridad y conectarse por SSH con labsuser.pem.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E☁️%3C/text%3E%3C/svg%3E">
+<style>
+:root { --ink:#232f3e; --ink2:#16191f; --orange:#ff9900; --orange2:#ec7211; --blue:#0972d3; --green:#037f0c; --red:#d91515; --grey:#5f6b7a; --line:#e9ebed; --bg:#0f1520; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html, body { margin:0; height:100%; }
+body { background:var(--bg); color:#e6ebf5; font:14px/1.45 "Amazon Ember", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+button, input, select, textarea { font:inherit; }
+a { color:#539fe5; }
+:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
+
+/* ── Barra del Learner Lab ── */
+.lab { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:#1b2330; border-bottom:1px solid #2c3646; padding:8px 14px 8px 110px; }
+.lab .brand { font-weight:700; }
+.lab .brand small { color:#9aa6bd; font-weight:400; margin-left:6px; }
+.lab .sp { flex:1; }
+.lab .chip { font-size:12.5px; color:#c7d0de; font-variant-numeric:tabular-nums; }
+.lb { background:#2a3446; color:#e6ebf5; border:1px solid #3d4a61; border-radius:4px; padding:5px 12px; cursor:pointer; font-size:13px; }
+.lb:hover:not(:disabled) { background:#34405a; }
+.lb:disabled { opacity:.45; cursor:not-allowed; }
+.lb.start { background:#1d5c2a; border-color:#2f8a43; }
+.lb.end { background:#5c1d1d; border-color:#8a2f2f; }
+.awsdot { display:inline-flex; align-items:center; gap:6px; font-weight:700; }
+.awsdot i { width:12px; height:12px; border-radius:50%; background:#d91515; display:inline-block; box-shadow:0 0 6px currentColor; }
+.awsdot.starting i { background:#f2b705; } .awsdot.ready i { background:#2bd34f; }
+
+.app { display:grid; grid-template-columns:290px minmax(0,1fr) 450px; gap:10px; padding:10px; height:calc(100vh - 50px); }
+.col { min-height:0; overflow:auto; border-radius:10px; }
+
+/* ── Guía ── */
+.guide { background:#151c29; border:1px solid #273042; padding:12px; }
+.guide h2 { margin:0 0 8px; font-size:15px; }
+.steps { list-style:none; margin:8px 0; padding:0; counter-reset:s; }
+.steps li { counter-increment:s; position:relative; padding:6px 4px 6px 32px; border-radius:6px; font-size:13px; color:#c7d0de; }
+.steps li::before { content:counter(s); position:absolute; left:4px; top:6px; width:20px; height:20px; border-radius:50%; background:#273042; color:#9aa6bd; font-size:11.5px; font-weight:700; display:grid; place-items:center; }
+.steps li.ok { color:#e6ebf5; } .steps li.ok::before { content:"✓"; background:#1d5c2a; color:#9ff0b0; }
+.steps li.now { background:rgba(255,153,0,.08); outline:1px solid rgba(255,153,0,.4); }
+.steps li.now::before { background:var(--orange); color:#1a1200; }
+.steps details { margin-top:3px; } .steps summary { cursor:pointer; color:#8fa0bb; font-size:12px; }
+.steps details p { margin:4px 0 0; font-size:12.5px; color:#aeb9cc; }
+.steps code, .guide code { background:#0b0f17; color:#ffd28a; padding:0 4px; border-radius:3px; font-size:12px; }
+.demo { display:flex; gap:6px; flex-wrap:wrap; }
+.gbtn { background:#3a2a07; color:#ffd699; border:1px solid var(--orange); border-radius:6px; padding:6px 10px; cursor:pointer; font-size:13px; }
+.gbtn:hover { background:#4d380a; }
+.gbtn.alt { background:#222b3b; color:#c7d0de; border-color:#3d4a61; }
+
+/* ── Consola de AWS (tema claro, como la real) ── */
+.console { background:#f2f3f3; color:var(--ink2); display:flex; flex-direction:column; position:relative; }
+.cnav { background:var(--ink); color:#fff; display:flex; align-items:center; gap:14px; padding:8px 12px; font-size:13px; position:sticky; top:0; z-index:5; }
+.cnav b { color:var(--orange); }
+.cnav .crumbs { color:#d5dbdb; }
+.cnav .sp { flex:1; }
+.cnav .reg { color:#d5dbdb; }
+.cbody { display:grid; grid-template-columns:170px minmax(0,1fr); flex:1; min-height:0; }
+.side { background:#fff; border-right:1px solid var(--line); padding:10px 0; font-size:13px; }
+.side h4 { margin:6px 14px; font-size:12px; color:var(--grey); text-transform:uppercase; }
+.side a { display:block; padding:5px 14px; color:var(--ink2); text-decoration:none; cursor:pointer; }
+.side a:hover { color:var(--blue); }
+.side a.cur { color:var(--blue); font-weight:700; border-left:3px solid var(--blue); padding-left:11px; }
+.main { padding:16px 18px 40px; overflow:auto; }
+.main h1 { font-size:22px; margin:0 0 4px; font-weight:700; }
+.main .sub { color:var(--grey); margin:0 0 14px; font-size:13px; }
+.card { background:#fff; border-radius:12px; box-shadow:0 1px 1px rgba(0,28,36,.3), 1px 1px 1px rgba(0,28,36,.15); margin-bottom:14px; }
+.card > h3 { margin:0; padding:12px 16px; font-size:16px; border-bottom:1px solid var(--line); }
+.card > .in { padding:12px 16px; }
+.lbl { font-weight:700; font-size:13px; margin:10px 0 4px; display:block; }
+.hint { color:var(--grey); font-size:12.5px; }
+.inp, .sel { width:100%; max-width:520px; border:1px solid #7d8998; border-radius:8px; padding:6px 10px; background:#fff; color:var(--ink2); }
+textarea.inp { max-width:none; min-height:110px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; }
+.tiles { display:flex; gap:8px; flex-wrap:wrap; }
+.tile { border:2px solid #b6bec9; border-radius:10px; width:96px; height:78px; background:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-size:12.5px; color:var(--ink2); }
+.tile .lg { font-size:24px; line-height:1; }
+.tile.on { border-color:var(--blue); background:#f2f8fd; box-shadow:0 0 0 1px var(--blue) inset; }
+.tile:disabled { opacity:.45; cursor:not-allowed; }
+.free { display:inline-block; font-size:11.5px; color:var(--green); border:1px solid var(--green); border-radius:10px; padding:0 6px; margin-left:6px; }
+.chk { display:flex; gap:8px; align-items:flex-start; margin:6px 0; font-size:13.5px; cursor:pointer; }
+.chk input { margin-top:3px; }
+.warnbox { background:#fffce9; border:1px solid #fbd332; border-radius:8px; padding:8px 12px; font-size:12.5px; margin:8px 0; color:#5f4b00; }
+.infobox { background:#f2f8fd; border:1px solid #b5d6f4; border-radius:8px; padding:8px 12px; font-size:12.5px; margin:8px 0; color:#0b3a68; }
+.okbox { background:#effff1; border:1px solid #6fc779; border-radius:8px; padding:8px 12px; margin:8px 0; color:#0a4a12; }
+.errbox { background:#fff7f7; border:1px solid #d91515; border-radius:8px; padding:8px 12px; margin:8px 0; color:#8a0c0c; font-size:13px; }
+.wiz { display:grid; grid-template-columns:minmax(0,1fr) 270px; gap:14px; align-items:start; }
+.summary { position:sticky; top:8px; }
+.summary dl { margin:0; font-size:12.5px; } .summary dt { color:var(--grey); margin-top:6px; } .summary dd { margin:0; }
+.btn { border-radius:20px; padding:6px 16px; border:2px solid var(--blue); background:#fff; color:var(--blue); font-weight:700; cursor:pointer; font-size:13.5px; }
+.btn:hover:not(:disabled) { background:#f2f8fd; }
+.btn.pri { background:var(--orange); border-color:var(--orange); color:var(--ink2); }
+.btn.pri:hover:not(:disabled) { background:#fa6f00; border-color:#fa6f00; }
+.btn:disabled { opacity:.45; cursor:not-allowed; }
+.btn.sm { padding:3px 12px; font-size:12.5px; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+table.t { width:100%; border-collapse:collapse; font-size:13px; background:#fff; }
+table.t th { text-align:left; font-weight:700; color:var(--ink2); padding:8px; border-bottom:1px solid var(--line); background:#fafafa; white-space:nowrap; }
+table.t td { padding:8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+table.t tr.selr td { background:#f2f8fd; }
+table.t tr { cursor:pointer; }
+.st { display:inline-flex; gap:5px; align-items:center; }
+.st i { width:9px; height:9px; border-radius:50%; display:inline-block; }
+.mono { font-family:ui-monospace,Consolas,monospace; font-size:12.5px; }
+.cmdbox { background:#f4f4f4; border:1px solid #d1d5db; border-radius:6px; padding:6px 10px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; display:flex; gap:8px; align-items:center; justify-content:space-between; word-break:break-all; }
+.tabs { display:flex; gap:0; border-bottom:2px solid var(--line); margin-bottom:10px; }
+.tabs button { background:none; border:none; padding:8px 14px; cursor:pointer; font-weight:700; color:var(--grey); border-bottom:3px solid transparent; margin-bottom:-2px; }
+.tabs button.on { color:var(--blue); border-color:var(--blue); }
+.menu { position:relative; display:inline-block; }
+.menu .dd { position:absolute; right:0; top:110%; background:#fff; border:1px solid #c6c6cd; border-radius:8px; box-shadow:0 4px 18px rgba(0,0,0,.18); z-index:20; min-width:200px; padding:4px 0; }
+.menu .dd button { display:block; width:100%; text-align:left; background:none; border:none; padding:7px 14px; cursor:pointer; color:var(--ink2); }
+.menu .dd button:hover:not(:disabled) { background:#f2f8fd; }
+.menu .dd button:disabled { color:#aab; cursor:not-allowed; }
+.locked { padding:60px 20px; text-align:center; color:var(--grey); }
+.narr { position:sticky; top:40px; z-index:6; margin:0 0 10px; background:#0b3a68; color:#fff; border-radius:8px; padding:10px 14px; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+.narr b { color:#ffd28a; }
+.hl { outline:3px solid var(--orange) !important; outline-offset:3px; border-radius:8px; animation:pulse 1s infinite; }
+@keyframes pulse { 50% { outline-color:rgba(255,153,0,.25); } }
+
+/* ── Tu ordenador ── */
+.pc { background:#151c29; border:1px solid #273042; display:flex; flex-direction:column; }
+.pctabs { display:flex; align-items:center; gap:4px; padding:6px 8px; border-bottom:1px solid #273042; }
+.pctabs button { background:none; border:none; color:#9aa6bd; padding:5px 10px; border-radius:6px; cursor:pointer; font-weight:600; }
+.pctabs button.on { background:#273042; color:#fff; }
+.pctabs .sp { flex:1; }
+.pctabs select { background:#0b0f17; color:#c7d0de; border:1px solid #273042; border-radius:5px; padding:3px 4px; font-size:12px; }
+.term { flex:1; background:#0b0f17; color:#d6dde8; font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:12.5px; padding:10px; overflow:auto; white-space:pre-wrap; word-break:break-word; min-height:260px; }
+.term .p { color:#7ee787; } .term .pr { color:#79c0ff; } .term .e { color:#ff7b72; } .term .w { color:#e3b341; } .term .d { color:#8b949e; }
+.termin { display:flex; background:#0b0f17; border-top:1px solid #273042; padding:6px 10px; gap:6px; align-items:center; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; }
+.termin .pp { white-space:nowrap; }
+.termin input { flex:1; background:transparent; border:none; color:#fff; outline:none; font-family:inherit; font-size:inherit; min-width:0; }
+.quick { display:flex; flex-wrap:wrap; gap:4px; padding:6px 8px; border-top:1px solid #273042; }
+.quick button { background:#1d2638; color:#c7d0de; border:1px solid #2f3a50; border-radius:4px; padding:2px 7px; font-family:ui-monospace,Consolas,monospace; font-size:11.5px; cursor:pointer; }
+.browser { flex:1; display:flex; flex-direction:column; background:#fff; color:#202124; min-height:260px; }
+.bbar { display:flex; gap:6px; padding:6px; background:#dee1e6; }
+.bbar input { flex:1; border-radius:14px; border:none; padding:5px 12px; }
+.bbar button { border:none; background:#fff; border-radius:14px; padding:4px 12px; cursor:pointer; }
+.bpage { flex:1; padding:18px; overflow:auto; }
+.files { padding:6px 10px; font-size:12px; color:#9aa6bd; border-top:1px solid #273042; }
+
+@media (max-width:1300px) { .app { grid-template-columns:270px minmax(0,1fr); height:auto; } .pc { grid-column:1/-1; min-height:420px; } }
+@media (max-width:900px) { .app { display:block; } .col { margin-bottom:10px; } .wiz { grid-template-columns:1fr; } .cbody { grid-template-columns:1fr; } .side { display:none; } .lab { padding-top:44px; } }
+@media (prefers-reduced-motion: reduce) { .hl { animation:none; } }
+</style>
 </head>
 <body>
-    <div class="container">
-        <h1>Visualización de Contenedores Elastic en AWS</h1>
-        
-        <div class="dashboard">
-            <div class="control-panel">
-                <h2>Panel de Control</h2>
-                <div class="button-group">
-                    <button id="btnDeploy">Desplegar Contenedor</button>
-                    <button id="btnConnect">Conectar a Contenedor</button>
-                    <button id="btnStop" disabled>Detener Contenedor</button>
-                    <button id="btnStart" disabled>Iniciar Contenedor</button>
-                    <button id="btnTerminate" disabled>Terminar Contenedor</button>
-                </div>
-                <div class="button-group">
-                    <button id="btnExplain">Explicar Componentes</button>
-                    <button id="btnReset">Reiniciar Simulación</button>
-                </div>
-            </div>
-            
-            <div class="visualization">
-                <div class="local-pc interactive" data-tooltip="PC local desde donde administras tus recursos en AWS">
-                    <div class="pc-label">PC Local</div>
-                    <div class="pc-screen">
-                        <div class="pc-console" id="console">
-                            > AWS CLI iniciado...<br>
-                            > Esperando comandos...
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="connection-line" id="mainConnection"></div>
-                <div class="data-packet" id="packet1"></div>
-                <div class="data-packet" id="packet2"></div>
-                
-                <div class="aws-cloud interactive" data-tooltip="Nube de AWS que contiene toda la infraestructura">
-                    <div class="cloud-label">AWS Cloud</div>
-                    
-                    <div class="vpc interactive" data-tooltip="Virtual Private Cloud (VPC): red virtual privada donde se ejecutan tus recursos">
-                        <div class="vpc-label">VPC</div>
-                        
-                        <div class="physical-servers">
-                            <div class="server interactive" data-tooltip="Servidor físico 1 en un centro de datos de AWS" id="server1">
-                                <div class="server-label">Servidor Físico #1</div>
-                                <div class="container-area" id="containerArea1">
-                                    <!-- Los contenedores se añadirán aquí dinámicamente -->
-                                </div>
-                                <div class="server-hardware">CPU • RAM • Almacenamiento</div>
-                            </div>
-                            
-                            <div class="server interactive" data-tooltip="Servidor físico 2 en un centro de datos de AWS" id="server2">
-                                <div class="server-label">Servidor Físico #2</div>
-                                <div class="container-area" id="containerArea2">
-                                    <!-- Los contenedores se añadirán aquí dinámicamente -->
-                                </div>
-                                <div class="server-hardware">CPU • RAM • Almacenamiento</div>
-                            </div>
-                            
-                            <div class="server interactive" data-tooltip="Servidor físico 3 en un centro de datos de AWS" id="server3">
-                                <div class="server-label">Servidor Físico #3</div>
-                                <div class="container-area" id="containerArea3">
-                                    <!-- Los contenedores se añadirán aquí dinámicamente -->
-                                </div>
-                                <div class="server-hardware">CPU • RAM • Almacenamiento</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="tooltip" id="tooltip"></div>
-            </div>
-            
-            <div class="info-section">
-                <h2>¿Qué estás viendo?</h2>
-                
-                <div class="info-item">
-                    <h3>Nube de AWS</h3>
-                    <p>Representa la infraestructura global de Amazon Web Services, donde se encuentran físicamente los servidores en centros de datos distribuidos geográficamente.</p>
-                </div>
-                
-                <div class="info-item">
-                    <h3>VPC (Virtual Private Cloud)</h3>
-                    <p>Una red virtual aislada lógicamente en la nube de AWS. Dentro de esta VPC ejecutas tus recursos como contenedores, instancias EC2, etc. La VPC te permite definir tu espacio de direcciones IP, subredes, tablas de enrutamiento y gateways.</p>
-                </div>
-                
-                <div class="info-item">
-                    <h3>Servidores Físicos</h3>
-                    <p>Representan el hardware real que existe en los centros de datos de AWS. Estos servidores físicos ejecutan múltiples contenedores de diferentes clientes, pero cada uno está aislado y seguro. AWS se encarga de gestionar y mantener este hardware.</p>
-                </div>
-                
-                <div class="info-item">
-                    <h3>Contenedores Elastic</h3>
-                    <p>Los <span class="highlight">contenedores</span> son unidades de software estandarizadas que empaquetan código y dependencias para que la aplicación se ejecute de manera rápida y confiable en cualquier entorno. AWS Elastic Container Service (ECS) o Elastic Kubernetes Service (EKS) te permiten ejecutar estos contenedores sin preocuparte por la infraestructura subyacente.</p>
-                </div>
-                
-                <div class="info-item">
-                    <h3>PC Local</h3>
-                    <p>Tu equipo desde donde te conectas y administras tus recursos en AWS. Puedes usar herramientas como AWS CLI, AWS Console o SDKs para interactuar con tus contenedores y otros servicios.</p>
-                </div>
-            </div>
-        </div>
+<!-- ═══════════ Barra del Learner Lab ═══════════ -->
+<div class="lab" role="banner">
+  <span class="brand">AWS Academy · Learner Lab <small>simulación didáctica</small></span>
+  <span class="sp"></span>
+  <span class="awsdot" id="awsDot" title="Estado del laboratorio"><i></i> AWS</span>
+  <span class="chip" id="sessTime" title="Tiempo de sesión restante">⏳ 4:00</span>
+  <span class="chip" id="budget" title="Crédito consumido">💳 0,00 $ de 50 $</span>
+  <button class="lb start" id="startLab">▶ Start Lab</button>
+  <button class="lb end" id="endLab" disabled>■ End Lab</button>
+  <button class="lb" id="detailsBtn">AWS Details</button>
+  <button class="lb" id="consoleBtn" disabled title="Abre la consola de AWS (cuando el punto esté verde)">Abrir consola AWS</button>
+</div>
+
+<div class="app">
+  <!-- ═══════════ Guía ═══════════ -->
+  <aside class="col guide" aria-label="Guía de la práctica">
+    <h2>Práctica: tu primer Ubuntu Server en AWS</h2>
+    <div class="demo">
+      <button class="gbtn" id="demoBtn">▶ Ver demostración</button>
+      <button class="gbtn alt" id="resetBtn">↺ Reiniciar</button>
     </div>
-    
-    <script>
-        // Variables globales
-        let containers = [];
-        let containerCounter = 0;
-        let selectedContainer = null;
-        
-        // Referencias a elementos del DOM
-        const btnDeploy = document.getElementById('btnDeploy');
-        const btnConnect = document.getElementById('btnConnect');
-        const btnStop = document.getElementById('btnStop');
-        const btnStart = document.getElementById('btnStart');
-        const btnTerminate = document.getElementById('btnTerminate');
-        const btnExplain = document.getElementById('btnExplain');
-        const btnReset = document.getElementById('btnReset');
-        const consoleOutput = document.getElementById('console');
-        const mainConnection = document.getElementById('mainConnection');
-        const packet1 = document.getElementById('packet1');
-        const packet2 = document.getElementById('packet2');
-        const tooltip = document.getElementById('tooltip');
-        
-        // Contenedores de servidores
-        const containerAreas = [
-            document.getElementById('containerArea1'),
-            document.getElementById('containerArea2'),
-            document.getElementById('containerArea3')
-        ];
-        
-        // Añadir eventos a los botones
-        btnDeploy.addEventListener('click', deployContainer);
-        btnConnect.addEventListener('click', connectToContainer);
-        btnStop.addEventListener('click', stopContainer);
-        btnStart.addEventListener('click', startContainer);
-        btnTerminate.addEventListener('click', terminateContainer);
-        btnExplain.addEventListener('click', explainComponents);
-        btnReset.addEventListener('click', resetSimulation);
-        
-        // Añadir tooltips a elementos interactivos
-        document.querySelectorAll('.interactive').forEach(element => {
-            element.addEventListener('mouseenter', showTooltip);
-            element.addEventListener('mouseleave', hideTooltip);
-        });
-        
-        // Función para desplegar un nuevo contenedor
-        function deployContainer() {
-            containerCounter++;
-            
-            // Elegir un servidor aleatoriamente
-            const serverIndex = Math.floor(Math.random() * 3);
-            const containerId = `container-${containerCounter}`;
-            
-            // Crear el elemento del contenedor
-            const containerElement = document.createElement('div');
-            containerElement.className = 'container-box running interactive';
-            containerElement.id = containerId;
-            containerElement.dataset.tooltip = `Contenedor #${containerCounter}: Aplicación en ejecución`;
-            containerElement.innerHTML = `
-                <span>Contenedor #${containerCounter}</span>
-                <small>App v1.0</small>
-            `;
-            
-            // Añadir evento para seleccionar el contenedor
-            containerElement.addEventListener('click', () => selectContainer(containerId));
-            
-            // Añadir tooltip
-            containerElement.addEventListener('mouseenter', showTooltip);
-            containerElement.addEventListener('mouseleave', hideTooltip);
-            
-            // Añadir al servidor elegido
-            containerAreas[serverIndex].appendChild(containerElement);
-            
-            // Guardar información del contenedor
-            containers.push({
-                id: containerId,
-                serverId: serverIndex,
-                status: 'running'
-            });
-            
-            // Animar el despliegue con paquetes de datos
-            animateDeployment();
-            
-            // Actualizar la consola
-            updateConsole(`> aws ecs run-task --cluster=demo-cluster --task-definition=app:1.0<br>> Desplegando contenedor #${containerCounter}...<br>> Contenedor desplegado con éxito.`);
-        }
-        
-        // Función para conectar a un contenedor
-        function connectToContainer() {
-            if (!selectedContainer) {
-                updateConsole('> Error: Ningún contenedor seleccionado.');
-                return;
-            }
-            
-            const container = containers.find(c => c.id === selectedContainer);
-            
-            if (container.status !== 'running') {
-                updateConsole('> Error: El contenedor no está en ejecución.');
-                return;
-            }
-            
-            // Mostrar la conexión
-            showConnection(container.serverId);
-            
-            // Animar los paquetes de datos
-            animatePackets(container.serverId);
-            
-            // Actualizar la consola
-            updateConsole(`> aws ecs execute-command --cluster=demo-cluster --task=${selectedContainer.split('-')[1]}<br>> Conectando al contenedor #${selectedContainer.split('-')[1]}...<br>> Conexión establecida.<br>> # Bienvenido al contenedor!`);
-        }
-        
-        // Función para detener un contenedor
-        function stopContainer() {
-            if (!selectedContainer) {
-                updateConsole('> Error: Ningún contenedor seleccionado.');
-                return;
-            }
-            
-            const containerIndex = containers.findIndex(c => c.id === selectedContainer);
-            
-            if (containers[containerIndex].status !== 'running') {
-                updateConsole('> Error: El contenedor ya está detenido.');
-                return;
-            }
-            
-            // Actualizar el estado del contenedor
-            containers[containerIndex].status = 'stopped';
-            
-            // Actualizar la apariencia visual
-            const containerElement = document.getElementById(selectedContainer);
-            containerElement.classList.remove('running');
-            containerElement.classList.add('stopped');
-            
-            // Actualizar tooltip
-            containerElement.dataset.tooltip = `Contenedor #${selectedContainer.split('-')[1]}: Aplicación detenida`;
-            
-            // Animar la acción
-            showConnection(containers[containerIndex].serverId);
-            
-            // Actualizar la consola
-            updateConsole(`> aws ecs stop-task --cluster=demo-cluster --task=${selectedContainer.split('-')[1]}<br>> Deteniendo contenedor #${selectedContainer.split('-')[1]}...<br>> Contenedor detenido.`);
-            
-            // Actualizar botones
-            btnStop.disabled = true;
-            btnStart.disabled = false;
-        }
-        
-        // Función para iniciar un contenedor
-        function startContainer() {
-            if (!selectedContainer) {
-                updateConsole('> Error: Ningún contenedor seleccionado.');
-                return;
-            }
-            
-            const containerIndex = containers.findIndex(c => c.id === selectedContainer);
-            
-            if (containers[containerIndex].status !== 'stopped') {
-                updateConsole('> Error: El contenedor ya está en ejecución.');
-                return;
-            }
-            
-            // Actualizar el estado del contenedor
-            containers[containerIndex].status = 'running';
-            
-            // Actualizar la apariencia visual
-            const containerElement = document.getElementById(selectedContainer);
-            containerElement.classList.remove('stopped');
-            containerElement.classList.add('running');
-            
-            // Actualizar tooltip
-            containerElement.dataset.tooltip = `Contenedor #${selectedContainer.split('-')[1]}: Aplicación en ejecución`;
-            
-            // Animar la acción
-            showConnection(containers[containerIndex].serverId);
-            
-            // Actualizar la consola
-            updateConsole(`> aws ecs start-task --cluster=demo-cluster --task=${selectedContainer.split('-')[1]}<br>> Iniciando contenedor #${selectedContainer.split('-')[1]}...<br>> Contenedor iniciado.`);
-            
-            // Actualizar botones
-            btnStop.disabled = false;
-            btnStart.disabled = true;
-        }
-        
-        // Función para terminar un contenedor
-        function terminateContainer() {
-            if (!selectedContainer) {
-                updateConsole('> Error: Ningún contenedor seleccionado.');
-                return;
-            }
-            
-            const containerIndex = containers.findIndex(c => c.id === selectedContainer);
-            const containerElement = document.getElementById(selectedContainer);
-            const serverId = containers[containerIndex].serverId;
-            
-            // Animar la acción
-            showConnection(serverId);
-            
-            // Actualizar la consola
-            updateConsole(`> aws ecs delete-task --cluster=demo-cluster --task=${selectedContainer.split('-')[1]}<br>> Terminando contenedor #${selectedContainer.split('-')[1]}...<br>> Contenedor terminado.`);
-            
-            // Eliminar el contenedor visual
-            containerElement.classList.add('stopped');
-            
-            setTimeout(() => {
-                containerElement.remove();
-                
-                // Eliminar de la lista de contenedores
-                containers.splice(containerIndex, 1);
-                
-                // Reiniciar la selección
-                selectedContainer = null;
-                
-                // Actualizar botones
-                btnStop.disabled = true;
-                btnStart.disabled = true;
-                btnTerminate.disabled = true;
-            }, 1000);
-        }
-        
-        // Función para seleccionar un contenedor
-        function selectContainer(containerId) {
-            // Deseleccionar el contenedor anterior si existe
-            if (selectedContainer) {
-                document.getElementById(selectedContainer).style.border = 'none';
-            }
-            
-            // Seleccionar el nuevo contenedor
-            selectedContainer = containerId;
-            document.getElementById(selectedContainer).style.border = '2px solid white';
-            
-            // Actualizar la consola
-            const containerNum = selectedContainer.split('-')[1];
-            updateConsole(`> Contenedor #${containerNum} seleccionado.`);
-            
-            // Habilitar botones según el estado del contenedor
-            const container = containers.find(c => c.id === selectedContainer);
-            btnTerminate.disabled = false;
-            
-            if (container.status === 'running') {
-                btnStop.disabled = false;
-                btnStart.disabled = true;
-            } else {
-                btnStop.disabled = true;
-                btnStart.disabled = false;
-            }
-        }
-        
-        // Función para actualizar la consola
-        function updateConsole(text) {
-            consoleOutput.innerHTML = text;
-        }
-        
-        // Función para mostrar la conexión entre PC y servidor
-        function showConnection(serverIndex) {
-            // Obtener posiciones
-            const pc = document.querySelector('.local-pc');
-            const server = document.querySelectorAll('.server')[serverIndex];
-            
-            const pcRect = pc.getBoundingClientRect();
-            const serverRect = server.getBoundingClientRect();
-            const vizRect = document.querySelector('.visualization').getBoundingClientRect();
-            
-            // Calcular posición y longitud de la línea
-            const startX = pcRect.right - vizRect.left;
-            const startY = pcRect.top - vizRect.top + pcRect.height / 2;
-            const endX = serverRect.left - vizRect.left;
-            const endY = serverRect.top - vizRect.top + 100;
-            
-            // Calcular ángulo
-            const angle = Math.atan2(endY - startY, endX - startX) * 180 / Math.PI;
-            const length = Math.sqrt(Math.pow(endX - startX, 2) + Math.pow(endY - startY, 2));
-            
-            // Aplicar estilos
-            mainConnection.style.width = `${length}px`;
-            mainConnection.style.left = `${startX}px`;
-            mainConnection.style.top = `${startY}px`;
-            mainConnection.style.transform = `rotate(${angle}deg)`;
-            mainConnection.style.transformOrigin = '0 0';
-            mainConnection.style.opacity = '1';
-            
-            // Ocultar después de 2 segundos
-            setTimeout(() => {
-                mainConnection.style.opacity = '0';
-            }, 2000);
-        }
-        
-        // Función para animar paquetes de datos
-        function animatePackets(serverIndex) {
-            // Obtener posiciones
-            const pc = document.querySelector('.local-pc');
-            const server = document.querySelectorAll('.server')[serverIndex];
-            
-            const pcRect = pc.getBoundingClientRect();
-            const serverRect = server.getBoundingClientRect();
-            const vizRect = document.querySelector('.visualization').getBoundingClientRect();
-            
-            // Calcular posiciones
-            const startX = pcRect.right - vizRect.left;
-            const startY = pcRect.top - vizRect.top + pcRect.height / 2;
-            const endX = serverRect.left - vizRect.left;
-            const endY = serverRect.top - vizRect.top + 100;
-            
-            // Configurar paquetes
-            packet1.style.display = 'block';
-            packet1.style.left = `${startX}px`;
-            packet1.style.top = `${startY}px`;
-            
-            packet2.style.display = 'block';
-            packet2.style.left = `${endX}px`;
-            packet2.style.top = `${endY}px`;
-            
-            // Animar paquete 1 (PC -> Servidor)
-            setTimeout(() => {
-                packet1.style.transition = 'left 1s, top 1s';
-                packet1.style.left = `${endX}px`;
-                packet1.style.top = `${endY}px`;
-            }, 100);
-            
-            // Animar paquete 2 (Servidor -> PC)
-            setTimeout(() => {
-                packet2.style.transition = 'left 1s, top 1s';
-                packet2.style.left = `${startX}px`;
-                packet2.style.top = `${startY}px`;
-            }, 1200);
-            
-            // Ocultar paquetes
-            setTimeout(() => {
-                packet1.style.display = 'none';
-                packet2.style.display = 'none';
-                packet1.style.transition = '';
-                packet2.style.transition = '';
-            }, 2500);
-        }
-        
-        // Función para animar el despliegue
-        function animateDeployment() {
-            showConnection(Math.floor(Math.random() * 3));
-            
-            setTimeout(() => {
-                showConnection(Math.floor(Math.random() * 3));
-            }, 500);
-        }
-        
-        // Función para mostrar tooltips
-        function showTooltip(event) {
-            const tooltipText = this.dataset.tooltip;
-            if (!tooltipText) return;
-            
-            tooltip.textContent = tooltipText;
-            tooltip.style.display = 'block';
-            
-            const rect = this.getBoundingClientRect();
-            const vizRect = document.querySelector('.visualization').getBoundingClientRect();
-            
-            tooltip.style.left = `${rect.left - vizRect.left + rect.width / 2 - tooltip.offsetWidth / 2}px`;
-            tooltip.style.top = `${rect.top - vizRect.top - tooltip.offsetHeight - 10}px`;
-        }
-        
-        // Función para ocultar tooltips
-        function hideTooltip() {
-            tooltip.style.display = 'none';
-        }
-        
-        // Función para explicar componentes
-        function explainComponents() {
-            // Mostrar tooltip de cada componente secuencialmente
-            const elements = [
-                document.querySelector('.local-pc'),
-                document.querySelector('.aws-cloud'),
-                document.querySelector('.vpc'),
-                document.querySelector('.server')
-            ];
-            
-            let delay = 0;
-            elements.forEach(element => {
-                setTimeout(() => {
-                    const event = new MouseEvent('mouseenter');
-                    element.dispatchEvent(event);
-                    
-                    setTimeout(() => {
-                        const event = new MouseEvent('mouseleave');
-                        element.dispatchEvent(event);
-                    }, 2000);
-                }, delay);
-                delay += 2500;
-            });
-            
-            // Mostrar mensaje en la consola
-            updateConsole("> Explicación iniciada...<br>> Observe los diferentes componentes de la arquitectura.");
-        }
-        
-        // Función para reiniciar la simulación
-        function resetSimulation() {
-            // Eliminar todos los contenedores
-            containers.forEach(container => {
-                const element = document.getElementById(container.id);
-                if (element) element.remove();
-            });
-            
-            // Reiniciar variables
-            containers = [];
-            containerCounter = 0;
-            selectedContainer = null;
-            
-            // Restablecer botones
-            btnStop.disabled = true;
-            btnStart.disabled = true;
-            btnTerminate.disabled = true;
-            
-            // Ocultar conexiones
-            mainConnection.style.opacity = '0';
-            packet1.style.display = 'none';
-            packet2.style.display = 'none';
-            
-            // Reiniciar consola
-            updateConsole("> AWS CLI iniciado...<br>> Simulación reiniciada.<br>> Esperando comandos...");
-        }
-    </script>
+    <ol class="steps" id="steps"></ol>
+    <details class="steps-more" style="font-size:12.5px;color:#aeb9cc">
+      <summary style="cursor:pointer;color:#8fa0bb">¿Qué es todo esto? (conceptos)</summary>
+      <p><b>EC2</b>: alquiler de máquinas virtuales (<i>instancias</i>) en los centros de datos de AWS. Se paga por segundo mientras están encendidas.</p>
+      <p><b>AMI</b>: imagen con el sistema operativo ya instalado (aquí, Ubuntu Server 24.04 LTS).</p>
+      <p><b>Tipo de instancia</b>: la «potencia» (CPU y memoria). t2.micro = 1 vCPU y 1 GiB.</p>
+      <p><b>Par de claves</b>: AWS guarda la clave pública (<code>vockey</code>) dentro de la máquina; tú conservas la privada (<code>labsuser.pem</code>). Sin ella no se puede entrar por SSH: no hay contraseña.</p>
+      <p><b>Grupo de seguridad</b>: cortafuegos de la instancia. Bloquea todo lo que entra salvo los puertos que abras: 22 (SSH), 80 (HTTP), 443 (HTTPS).</p>
+      <p><b>VPC por defecto</b>: el Learner Lab ya trae una red (172.31.0.0/16) con salida a Internet. Cada instancia recibe una IP <b>privada</b> (172.31.x.x, dentro de AWS) y una IP <b>pública</b> (para llegar desde Internet).</p>
+      <p>¿Quieres ir más allá (balanceador, autoescalado, base de datos)? <a href="arquitectura.html">Nivel 2: arquitectura</a> · <a href="original.html">versión original</a></p>
+    </details>
+  </aside>
+
+  <!-- ═══════════ Consola de AWS ═══════════ -->
+  <section class="col console" aria-label="Consola de AWS simulada">
+    <div class="cnav"><span><b>aws</b> &nbsp;Consola</span><span class="crumbs" id="crumbs">EC2</span><span class="sp"></span><span class="reg">EE. UU. Este (Norte de Virginia) · us-east-1</span><span class="reg">voclabs/user</span></div>
+    <div id="narr" class="narr" hidden aria-live="polite"></div>
+    <div class="cbody">
+      <nav class="side" aria-label="Menú de EC2">
+        <h4>EC2</h4>
+        <a data-nav="home">Panel de EC2</a>
+        <h4>Instancias</h4>
+        <a data-nav="instances">Instancias</a>
+        <a data-nav="launch">Lanzar instancias</a>
+        <h4>Red y seguridad</h4>
+        <a data-nav="sgs">Grupos de seguridad</a>
+        <a data-nav="keys">Pares de claves</a>
+      </nav>
+      <div class="main" id="main"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ Tu ordenador ═══════════ -->
+  <section class="col pc" aria-label="Tu ordenador">
+    <div class="pctabs">
+      <button id="tabTerm" class="on">⌨ Terminal</button>
+      <button id="tabWeb">🌐 Navegador</button>
+      <span class="sp"></span>
+      <select id="osSel" aria-label="Sistema de tu ordenador"><option value="linux">Linux / macOS</option><option value="win">Windows (PowerShell)</option></select>
+    </div>
+    <div id="termPane" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="term" id="term" aria-live="polite"></div>
+      <div class="termin"><span class="pp" id="prompt"></span><input id="cmd" autocomplete="off" spellcheck="false" aria-label="Escribe un comando y pulsa Intro"></div>
+      <div class="quick" id="quick"></div>
+      <div class="files" id="files"></div>
+    </div>
+    <div id="webPane" class="browser" hidden>
+      <div class="bbar"><input id="url" placeholder="http://IP-pública-de-tu-instancia" aria-label="Dirección"><button id="go">Ir</button></div>
+      <div class="bpage" id="page"><p style="color:#5f6368">Escribe la IP pública de tu instancia (p. ej. <code>http://3.91.10.20</code>) para ver su web.</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════
+//  DATOS
+// ════════════════════════════════════════════════════════════
+const AMIS = {
+  ubuntu: { logo:'🟠', label:'Ubuntu', name:'Ubuntu Server 24.04 LTS (HVM), SSD Volume Type', id:'ami-0e2c8caa4b6378d8c', user:'ubuntu', os:'Ubuntu 24.04.2 LTS', pkg:'apt', web:'apache2', disk:8 },
+  amazon: { logo:'🟧', label:'Amazon Linux', name:'Amazon Linux 2023 AMI', id:'ami-0453ec754f44f9a4a', user:'ec2-user', os:'Amazon Linux 2023', pkg:'dnf', web:'httpd', disk:8 },
+  debian: { logo:'🌀', label:'Debian', name:'Debian 12 (HVM), SSD Volume Type', id:'ami-064519b8c76274859', user:'admin', os:'Debian GNU/Linux 12 (bookworm)', pkg:'apt', web:'apache2', disk:8 },
+  windows:{ logo:'🪟', label:'Windows', name:'Microsoft Windows Server 2022 Base', id:'ami-05b4ded3ceb71e470', user:'Administrator', os:'Windows Server 2022', pkg:null, web:null, disk:30, win:true },
+};
+const TYPES = {
+  't2.micro': { cpu:1, mem:1, price:0.0116, free:true },
+  't3.micro': { cpu:2, mem:1, price:0.0104, free:true },
+  't3.small': { cpu:2, mem:2, price:0.0208 },
+  't3.medium':{ cpu:2, mem:4, price:0.0416 },
+  't3.large': { cpu:2, mem:8, price:0.0832 },
+  'c5.4xlarge':{ cpu:16, mem:32, price:0.68, denied:true },
+};
+const MYIP = '81.44.' + rnd(10, 250) + '.' + rnd(2, 250);
+const SIM = 10; // 1 s real = 10 s de sesión
+function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+const hex = (n) => Array.from({ length:n }, () => '0123456789abcdef'[Math.random() * 16 | 0]).join('');
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('es-ES', { minimumFractionDigits:d, maximumFractionDigits:d });
+
+let S;
+function fresh() {
+  return {
+    lab:'stopped', labT:0, session:4 * 3600, budget:0, pem:false, ppk:false,
+    view:'home', menu:false, details:false, launched:null, connectTab:'ssh',
+    wiz:newWiz(),
+    instances:[], sel:null,
+    sgs:[{ id:'sg-' + hex(17), name:'default', desc:'default VPC security group', rules:[] }],
+    term:{ os:'linux', perm:'644', remote:null, rUser:null, root:false, known:new Set(), pending:null, hist:[], hi:0 },
+    flags:{ chmod:false, ssh:false, web:false, demo:false },
+    vpc:'vpc-' + hex(17),
+  };
+}
+function newWiz() { return { name:'', ami:'ubuntu', type:'t2.micro', key:'vockey', sgMode:'new', sgSel:null, ssh:true, sshSrc:'any', https:false, http:false, disk:8, userData:'', err:'' }; }
+const live = (i) => i.state !== 'terminated';
+const byId = (id) => S.instances.find((i) => i.id === id);
+const sgOf = (i) => S.sgs.find((g) => g.id === i.sg);
+function allows(i, port, fromAnywhereOnly = false) {
+  const g = sgOf(i); if (!g) return false;
+  return g.rules.some((r) => r.port === port && (r.src === '0.0.0.0/0' || (!fromAnywhereOnly && r.src === MYIP + '/32')));
+}
+
+// ════════════════════════════════════════════════════════════
+//  LEARNER LAB
+// ════════════════════════════════════════════════════════════
+function startLab() {
+  if (S.lab !== 'stopped') return;
+  S.lab = 'starting'; S.labT = 3;
+  if (S.session <= 0) S.session = 4 * 3600;
+  render();
+}
+function endLab() {
+  if (S.lab === 'stopped') return;
+  S.lab = 'stopped';
+  S.instances.filter((i) => ['running', 'pending'].includes(i.state)).forEach((i) => { i.state = 'stopped'; i.ip = null; i.dns = null; i.checks = '—'; });
+  if (S.term.remote) termLine('Connection to host closed by remote host.', 'w'), disconnect();
+  render();
+}
+function tick() {
+  const dt = 0.25;
+  if (S.lab === 'starting') { S.labT -= dt; if (S.labT <= 0) { S.lab = 'ready'; } }
+  if (S.lab === 'ready') {
+    S.session -= dt * SIM;
+    if (S.session <= 0) { S.session = 0; endLab(); }
+    let ph = 0;
+    for (const i of S.instances) {
+      if (['pending', 'running', 'stopping'].includes(i.state)) ph += TYPES[i.type].price * (AMIS[i.ami].win ? 1.8 : 1);
+      if (live(i)) ph += i.disk * 0.08 / 730;
+    }
+    S.budget += ph * dt * SIM / 3600;
+  }
+  for (const i of S.instances) {
+    if (i.t > 0) {
+      i.t -= dt;
+      if (i.t <= 0) {
+        if (i.state === 'pending') { i.state = 'running'; i.ip = `${[3, 18, 34, 44, 54][rnd(0, 4)]}.${rnd(80, 239)}.${rnd(1, 254)}.${rnd(1, 254)}`; i.dns = `ec2-${i.ip.replace(/\./g, '-')}.compute-1.amazonaws.com`; i.checks = 'init'; i.ct = 5; }
+        else if (i.state === 'stopping') { i.state = 'stopped'; i.ip = null; i.dns = null; i.checks = '—'; }
+        else if (i.state === 'shutting-down') { i.state = 'terminated'; i.checks = '—'; }
+      }
+    }
+    if (i.ct > 0) { i.ct -= dt; if (i.ct <= 0) { i.checks = 'ok'; if (i.userDataWeb && !AMIS[i.ami].win) { i.web = { installed:true, running:true, index:null }; } } }
+  }
+  renderLight();
+}
+
+// ════════════════════════════════════════════════════════════
+//  CONSOLA: VISTAS
+// ════════════════════════════════════════════════════════════
+const STATE_TXT = { pending:['Pendiente', '#0972d3'], running:['En ejecución', '#037f0c'], stopping:['Deteniéndose', '#8d6605'], stopped:['Detenida', '#5f6b7a'], 'shutting-down':['Terminando', '#d91515'], terminated:['Terminada', '#5f6b7a'] };
+function stHtml(st) { const [t, c] = STATE_TXT[st]; return `<span class="st"><i style="background:${c}"></i>${t}</span>`; }
+function chkHtml(i) { return i.checks === 'ok' ? '<span style="color:#037f0c">✔ 2/2 comprobaciones superadas</span>' : i.checks === 'init' ? '<span style="color:#0972d3">⟳ Inicializando</span>' : '—'; }
+
+function viewLocked() { return `<div class="locked"><h1>Laboratorio detenido</h1><p>Pulsa <b>▶ Start Lab</b> arriba. Cuando el punto <b>AWS</b> se ponga verde, pulsa <b>Abrir consola AWS</b>.</p></div>`; }
+
+function viewHome() {
+  const run = S.instances.filter((i) => i.state === 'running').length;
+  return `<h1>Panel de EC2</h1><p class="sub">Región EE. UU. Este (Norte de Virginia)</p>
+  <div class="card"><h3>Recursos</h3><div class="in"><div class="row" style="gap:30px">
+    <div>Instancias (en ejecución): <b>${run}</b></div><div>Grupos de seguridad: <b>${S.sgs.length}</b></div><div>Pares de claves: <b>1</b> (vockey)</div></div></div></div>
+  <div class="card"><h3>Lanzar instancia</h3><div class="in"><p>Para empezar, lance una instancia de Amazon EC2, que es un servidor virtual en la nube.</p>
+    <button class="btn pri" data-nav="launch" id="homeLaunch">Lanzar instancias</button></div></div>`;
+}
+
+function viewLaunch() {
+  const w = S.wiz, A = AMIS[w.ami], T = TYPES[w.type];
+  const sgName = `launch-wizard-${S.sgs.filter((g) => g.name.startsWith('launch-wizard')).length + 1}`;
+  return `<h1>Lanzar una instancia</h1><p class="sub">Amazon EC2 le permite crear máquinas virtuales, o instancias, que se ejecutan en la nube de AWS.</p>
+  <div class="wiz"><div>
+   <div class="card"><h3>Nombre y etiquetas</h3><div class="in"><label class="lbl" for="wName">Nombre</label>
+     <input class="inp" id="wName" value="${esc(w.name)}" placeholder="p. ej. Mi servidor web"></div></div>
+
+   <div class="card" id="cardAmi"><h3>Imágenes de aplicaciones y sistemas operativos (Imagen de máquina de Amazon)</h3><div class="in">
+     <p class="hint" style="margin-top:0">Una AMI es una plantilla que contiene el sistema operativo y el software necesarios para lanzar la instancia.</p>
+     <div class="tiles">${Object.entries(AMIS).map(([k, a]) => `<button class="tile ${w.ami === k ? 'on' : ''}" data-ami="${k}" id="ami_${k}"><span class="lg">${a.logo}</span>${a.label}</button>`).join('')}</div>
+     <label class="lbl">Imagen de máquina de Amazon (AMI)</label>
+     <div class="inp" style="max-width:none"><b>${A.name}</b> <span class="free">Apto para la capa gratuita</span><br><span class="hint mono">${A.id} (64 bits (x86))</span></div>
+     <p class="hint">Nombre de usuario para conectarse: <b class="mono">${A.user}</b>${A.win ? ' · se conecta por <b>RDP</b> (Escritorio remoto), no por SSH' : ''}</p></div></div>
+
+   <div class="card" id="cardType"><h3>Tipo de instancia</h3><div class="in">
+     <select class="sel" id="wType">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === w.type ? 'selected' : ''}>${k} · ${t.cpu} vCPU · ${t.mem} GiB de memoria${t.free ? ' · Apto para la capa gratuita' : ''}</option>`).join('')}</select>
+     <p class="hint">Precio bajo demanda (Linux): ${fmt(T.price, 4)} USD por hora.${T.denied ? ' <b style="color:#d91515">El Learner Lab no permite tipos tan grandes.</b>' : ''}</p></div></div>
+
+   <div class="card" id="cardKey"><h3>Par de claves (inicio de sesión)</h3><div class="in">
+     <p class="hint" style="margin-top:0">Puede usar un par de claves para conectarse de forma segura a la instancia. Asegúrese de que tiene acceso al par de claves seleccionado antes de lanzar la instancia.</p>
+     <label class="lbl" for="wKey">Nombre del par de claves - <i>obligatorio</i></label>
+     <select class="sel" id="wKey"><option value="vockey" ${w.key === 'vockey' ? 'selected' : ''}>vockey</option><option value="" ${w.key === '' ? 'selected' : ''}>Continuar sin un par de claves (no recomendado)</option></select>
+     ${w.key === '' ? '<div class="warnbox">⚠ Sin par de claves no podrás entrar por SSH en esta instancia.</div>' : '<p class="hint">En el Learner Lab el par <b>vockey</b> ya existe. Su clave privada es el archivo <b class="mono">labsuser.pem</b> (AWS Details → Download PEM).</p>'}</div></div>
+
+   <div class="card" id="cardNet"><h3>Configuraciones de red</h3><div class="in">
+     <div class="row hint" style="gap:24px"><span>Red: <span class="mono">${S.vpc}</span> (predeterminada)</span><span>Subred: Sin preferencia</span><span>Asignar automáticamente la IP pública: <b>Habilitar</b></span></div>
+     <label class="lbl">Firewall (grupos de seguridad)</label>
+     <p class="hint" style="margin-top:0">Un grupo de seguridad es un conjunto de reglas de firewall que controlan el tráfico de la instancia.</p>
+     <label class="chk"><input type="radio" name="sgm" value="new" ${w.sgMode === 'new' ? 'checked' : ''}> Crear grupo de seguridad</label>
+     <label class="chk"><input type="radio" name="sgm" value="old" ${w.sgMode === 'old' ? 'checked' : ''}> Seleccionar un grupo de seguridad existente</label>
+     ${w.sgMode === 'new' ? `<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:6px">
+       <p class="hint" style="margin:0 0 4px">Se creará un nuevo grupo de seguridad denominado «${sgName}» con las siguientes reglas:</p>
+       <label class="chk" id="chkSsh"><input type="checkbox" id="wSsh" ${w.ssh ? 'checked' : ''}> <span>Permitir el tráfico de SSH desde
+         <select id="wSshSrc" style="margin-left:4px"><option value="any" ${w.sshSrc === 'any' ? 'selected' : ''}>Cualquier lugar 0.0.0.0/0</option><option value="me" ${w.sshSrc === 'me' ? 'selected' : ''}>Mi IP (${MYIP}/32)</option></select><br><span class="hint">Útil para conectarse a la instancia</span></span></label>
+       <label class="chk" id="chkHttps"><input type="checkbox" id="wHttps" ${w.https ? 'checked' : ''}> <span>Permitir el tráfico de HTTPS desde Internet<br><span class="hint">Para configurar un punto de enlace, por ejemplo, al crear un servidor web</span></span></label>
+       <label class="chk" id="chkHttp"><input type="checkbox" id="wHttp" ${w.http ? 'checked' : ''}> <span>Permitir el tráfico de HTTP desde Internet<br><span class="hint">Para configurar un punto de enlace, por ejemplo, al crear un servidor web</span></span></label>
+       ${w.ssh && w.sshSrc === 'any' ? '<div class="warnbox">⚠ Las reglas con origen 0.0.0.0/0 permiten que todas las direcciones IP accedan a la instancia. Recomendamos configurar reglas para permitir el acceso únicamente desde direcciones IP conocidas.</div>' : ''}</div>`
+     : `<select class="sel" id="wSgSel" style="margin-top:6px">${S.sgs.map((g) => `<option value="${g.id}" ${w.sgSel === g.id ? 'selected' : ''}>${g.name} · ${g.id}</option>`).join('')}</select>`}
+   </div></div>
+
+   <div class="card" id="cardDisk"><h3>Configurar almacenamiento</h3><div class="in">
+     <div class="row">1x <input class="inp" id="wDisk" type="number" min="${A.disk}" max="30" value="${Math.max(w.disk, A.disk)}" style="width:80px"> GiB <select class="sel" style="width:auto"><option>gp3</option></select> Volumen raíz (no cifrado)</div></div></div>
+
+   <div class="card" id="cardAdv"><h3>Detalles avanzados · Datos de usuario (opcional)</h3><div class="in">
+     <p class="hint" style="margin-top:0">Script que la instancia ejecuta automáticamente la primera vez que arranca (cloud-init).</p>
+     <button class="btn sm" id="wUDbtn" ${A.win ? 'disabled' : ''}>Insertar script: instalar servidor web Apache</button>
+     <textarea class="inp" id="wUD" style="margin-top:8px" placeholder="#!/bin/bash">${esc(w.userData)}</textarea></div></div>
+  </div>
+  <div class="card summary"><h3>Resumen</h3><div class="in">
+     <dl><dt>Número de instancias</dt><dd>1</dd><dt>Imagen de software (AMI)</dt><dd>${A.name}</dd><dt>Tipo de servidor virtual</dt><dd>${w.type}</dd>
+     <dt>Firewall</dt><dd>${w.sgMode === 'new' ? 'Nuevo grupo de seguridad' : (S.sgs.find((g) => g.id === w.sgSel)?.name || 'default')}</dd><dt>Almacenamiento</dt><dd>1 volumen(es) - ${Math.max(w.disk, A.disk)} GiB</dd></dl>
+     ${w.err ? `<div class="errbox">${w.err}</div>` : ''}
+     <div class="row" style="margin-top:12px"><button class="btn" data-nav="instances">Cancelar</button><button class="btn pri" id="launchBtn">Lanzar instancia</button></div>
+  </div></div></div>`;
+}
+
+function launchFromWizard() {
+  const w = S.wiz, A = AMIS[w.ami];
+  w.name = $('wName')?.value ?? w.name;
+  if (TYPES[w.type].denied) { w.err = `<b>Error de lanzamiento:</b> You are not authorized to perform this operation. El Learner Lab limita el tamaño de las instancias. Elige un tipo más pequeño.`; render(); return; }
+  if (S.instances.filter((i) => ['pending', 'running'].includes(i.state)).length >= 9) { w.err = 'El Learner Lab permite como máximo 9 instancias en ejecución a la vez.'; render(); return; }
+  w.err = '';
+  let sg;
+  if (w.sgMode === 'new') {
+    sg = { id:'sg-' + hex(17), name:`launch-wizard-${S.sgs.filter((g) => g.name.startsWith('launch-wizard')).length + 1}`, desc:'launch-wizard created ' + new Date().toISOString().slice(0, 10), rules:[] };
+    if (w.ssh) sg.rules.push({ type:'SSH', port:22, src:w.sshSrc === 'any' ? '0.0.0.0/0' : MYIP + '/32' });
+    if (w.https) sg.rules.push({ type:'HTTPS', port:443, src:'0.0.0.0/0' });
+    if (w.http) sg.rules.push({ type:'HTTP', port:80, src:'0.0.0.0/0' });
+    S.sgs.push(sg);
+  } else sg = S.sgs.find((g) => g.id === (w.sgSel || S.sgs[0].id));
+  const priv = `172.31.${rnd(16, 95)}.${rnd(4, 250)}`;
+  const inst = { id:'i-0' + hex(16), name:w.name || '', ami:w.ami, type:w.type, key:w.key, sg:sg.id, state:'pending', t:4, ct:0, checks:'—', ip:null, dns:null,
+    priv, host:'ip-' + priv.replace(/\./g, '-'), az:'us-east-1' + 'abcdf'[rnd(0, 4)], disk:Math.max(w.disk, A.disk),
+    userDataWeb:/apache2|httpd/.test(w.userData), web:null, apt:false };
+  S.instances.push(inst);
+  S.launched = inst.id; S.sel = inst.id;
+  S.view = 'launched';
+  S.wiz = newWiz();
+  render();
+}
+function viewLaunched() {
+  const i = byId(S.launched);
+  return `<div class="okbox">✔ <b>Correcto</b><br>Se ha iniciado correctamente la instancia <a data-nav="instances">${i.id}</a></div>
+   <div class="card"><h3>Próximos pasos</h3><div class="in"><p>La instancia tarda unos instantes en arrancar (estado <b>Pendiente</b> → <b>En ejecución</b>) y en superar las comprobaciones de estado.</p>
+   <button class="btn pri" data-nav="instances" id="viewAll">Ver todas las instancias</button></div></div>`;
+}
+
+function viewInstances() {
+  const list = S.instances;
+  const i = S.sel && byId(S.sel);
+  const can = (st) => i && i.state === st;
+  return `<h1>Instancias <span class="hint">(${list.length})</span></h1>
+  <div class="row" style="justify-content:flex-end;margin-bottom:8px">
+    <button class="btn" id="connectBtn" ${i && i.state === 'running' ? '' : 'disabled'}>Conectar</button>
+    <span class="menu"><button class="btn" id="stateMenu" ${i ? '' : 'disabled'}>Estado de la instancia ▾</button>
+      ${S.menu && i ? `<div class="dd"><button data-act="stop" ${can('running') ? '' : 'disabled'}>Detener instancia</button><button data-act="start" ${can('stopped') ? '' : 'disabled'}>Iniciar instancia</button><button data-act="reboot" ${can('running') ? '' : 'disabled'}>Reiniciar instancia</button><button data-act="terminate" ${i.state !== 'terminated' && i.state !== 'shutting-down' ? '' : 'disabled'}>Terminar (eliminar) instancia</button></div>` : ''}</span>
+    <button class="btn pri" data-nav="launch">Lanzar instancias</button></div>
+  <div class="card" style="overflow:auto"><table class="t" id="instTable"><thead><tr><th>Name</th><th>ID de la instancia</th><th>Estado</th><th>Tipo</th><th>Comprobación de estado</th><th>Zona de disponibilidad</th><th>DNS de IPv4 pública</th><th>IPv4 pública</th></tr></thead><tbody>
+  ${list.length ? list.map((x) => `<tr data-row="${x.id}" class="${x.id === S.sel ? 'selr' : ''}"><td>${esc(x.name) || '–'}</td><td class="mono" style="color:#0972d3">${x.id}</td><td>${stHtml(x.state)}</td><td>${x.type}</td><td>${chkHtml(x)}</td><td>${x.az}</td><td class="mono">${x.dns || '–'}</td><td class="mono">${x.ip || '–'}</td></tr>`).join('') : '<tr><td colspan="8" style="text-align:center;color:#5f6b7a;padding:24px">No hay instancias. <a data-nav="launch">Lanzar instancias</a></td></tr>'}
+  </tbody></table></div>
+  ${i ? `<div class="card"><h3>Instancia: ${i.id}${i.name ? ' (' + esc(i.name) + ')' : ''}</h3><div class="in">
+     <div class="row" style="gap:40px;align-items:flex-start;font-size:13px">
+      <div><b>IPv4 pública</b><br><span class="mono">${i.ip || '–'}</span><br><br><b>IPv4 privada</b><br><span class="mono">${i.priv}</span></div>
+      <div><b>DNS de IPv4 pública</b><br><span class="mono">${i.dns || '–'}</span><br><br><b>AMI</b><br>${AMIS[i.ami].name}</div>
+      <div><b>Par de claves</b><br>${i.key || '<i>ninguno</i>'}<br><br><b>Grupo de seguridad</b><br><a data-nav="sgs">${sgOf(i).name}</a> · reglas de entrada: ${sgOf(i).rules.map((r) => `${r.type} ${r.port} ← ${r.src}`).join(', ') || '<b style="color:#d91515">ninguna</b>'}</div>
+     </div>
+     <p class="hint">IP <b>privada</b>: dirección dentro de la red de AWS (VPC). IP <b>pública</b>: la que usas desde tu casa. Cambia si detienes e inicias la instancia.</p></div></div>` : ''}`;
+}
+
+function viewConnect() {
+  const i = byId(S.sel);
+  if (!i) return viewInstances();
+  const A = AMIS[i.ami];
+  const cmd = `ssh -i "labsuser.pem" ${A.user}@${i.dns || 'DNS-público'}`;
+  return `<h1>Conectarse a la instancia</h1><p class="sub">Conéctese a la instancia ${i.id}${i.name ? ' (' + esc(i.name) + ')' : ''} mediante cualquiera de estas opciones</p>
+  <div class="tabs"><button class="${S.connectTab === 'eic' ? 'on' : ''}" data-ctab="eic">EC2 Instance Connect</button><button class="${S.connectTab === 'ssh' ? 'on' : ''}" data-ctab="ssh" id="tabSsh">Cliente SSH</button></div>
+  <div class="card"><div class="in">
+  ${A.win ? `<div class="infobox">Las instancias Windows se conectan con <b>RDP</b> (Escritorio remoto, puerto 3389). Esta práctica usa Ubuntu Server y SSH.</div>` :
+  S.connectTab === 'eic' ? `<p>Conéctese desde el navegador, sin clave: AWS envía una clave temporal a la instancia.</p>
+     <label class="lbl">Nombre de usuario</label><div class="inp mono">${A.user}</div>
+     <div class="infobox">EC2 Instance Connect se conecta desde direcciones IP de AWS, así que necesita el puerto 22 abierto a ellas (por ejemplo, desde 0.0.0.0/0).</div>
+     <button class="btn pri" id="eicBtn">Conectar</button>`
+  : `<ol style="padding-left:18px;margin:0">
+       <li>Abra un cliente SSH (en la terminal de <b>tu ordenador</b>, a la derecha).</li>
+       <li>Localice el archivo de clave privada. En el Learner Lab, la clave del par <b>vockey</b> es <b class="mono">labsuser.pem</b> (AWS Details → Download PEM).</li>
+       <li>Ejecute este comando para que la clave no se pueda ver públicamente (Linux/macOS):<div class="cmdbox" id="cmdChmod"><span>chmod 400 "labsuser.pem"</span><button class="btn sm" data-paste='chmod 400 "labsuser.pem"'>Copiar</button></div></li>
+       <li>Conéctese a la instancia mediante su DNS público:<div class="cmdbox"><span>${i.dns || '–'}</span></div></li>
+     </ol>
+     <p><b>Ejemplo:</b></p><div class="cmdbox" id="cmdSsh"><span>${esc(cmd)}</span><button class="btn sm" data-paste='${esc(cmd)}' ${i.dns ? '' : 'disabled'}>Copiar</button></div>
+     <p class="hint">Nota: el usuario de esta AMI es <b class="mono">${A.user}</b>. Con otro usuario la conexión se rechazará.</p>`}
+  </div></div><button class="btn" data-nav="instances">← Volver a instancias</button>`;
+}
+
+function viewSgs() {
+  return `<h1>Grupos de seguridad <span class="hint">(${S.sgs.length})</span></h1>
+  ${S.sgs.map((g) => `<div class="card"><h3>${g.name} <span class="hint mono">${g.id}</span></h3><div class="in">
+    <p class="hint" style="margin-top:0">${esc(g.desc)} · Usado por: ${S.instances.filter((i) => i.sg === g.id && live(i)).map((i) => i.name || i.id).join(', ') || '—'}</p>
+    <b>Reglas de entrada</b> <span class="hint">(lo que se permite entrar; todo lo demás se bloquea)</span>
+    <table class="t" style="margin:6px 0"><thead><tr><th>Tipo</th><th>Protocolo</th><th>Puerto</th><th>Origen</th><th></th></tr></thead><tbody>
+    ${g.rules.length ? g.rules.map((r, k) => `<tr><td>${r.type}</td><td>TCP</td><td>${r.port}</td><td class="mono">${r.src}</td><td><button class="btn sm" data-delrule="${g.id}:${k}">Eliminar</button></td></tr>`).join('') : '<tr><td colspan="5" style="color:#5f6b7a">Sin reglas: no entra nada.</td></tr>'}
+    </tbody></table>
+    <div class="row"><select class="sel" style="width:auto" id="nt_${g.id}"><option value="SSH:22">SSH (22)</option><option value="HTTP:80">HTTP (80)</option><option value="HTTPS:443">HTTPS (443)</option><option value="RDP:3389">RDP (3389)</option></select>
+      <select class="sel" style="width:auto" id="ns_${g.id}"><option value="0.0.0.0/0">Anywhere-IPv4 (0.0.0.0/0)</option><option value="${MYIP}/32">Mi IP (${MYIP}/32)</option></select>
+      <button class="btn sm" data-addrule="${g.id}">Agregar regla</button></div>
+    <p class="hint">Reglas de salida: todo el tráfico permitido. Los cambios se aplican al instante a las instancias que usan el grupo.</p></div></div>`).join('')}`;
+}
+function viewKeys() {
+  return `<h1>Pares de claves <span class="hint">(1)</span></h1><div class="card"><table class="t"><thead><tr><th>Nombre</th><th>Tipo</th><th>ID</th></tr></thead><tbody><tr><td>vockey</td><td>rsa</td><td class="mono">key-${hex(17)}</td></tr></tbody></table>
+  <div class="in"><p class="hint" style="margin:0">AWS solo guarda la <b>clave pública</b>. La privada la descargas tú desde el Learner Lab (AWS Details): <b>labsuser.pem</b> para OpenSSH (Linux, macOS, Windows 10+) o <b>labsuser.ppk</b> para PuTTY.</p></div></div>`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  TERMINAL Y NAVEGADOR (tu ordenador)
+// ════════════════════════════════════════════════════════════
+const term = () => $('term');
+function termLine(t, cls = '') { term().insertAdjacentHTML('beforeend', `<div${cls ? ` class="${cls}"` : ''}>${t}</div>`); term().scrollTop = term().scrollHeight; }
+function promptText() {
+  const T = S.term;
+  if (T.pending) return T.pending.prompt;
+  if (T.remote) { const i = byId(T.remote); return T.root ? `root@${i.host}:~# ` : `${T.rUser}@${i.host}:~$ `; }
+  return T.os === 'win' ? 'PS C:\\Users\\alumno\\Downloads> ' : 'alumno@mi-pc:~/Descargas$ ';
+}
+function renderPrompt() {
+  const p = promptText();
+  $('prompt').innerHTML = `<span class="${S.term.remote ? 'pr' : 'p'}">${esc(p)}</span>`;
+  const q = [];
+  const i = S.instances.find((x) => x.state === 'running');
+  if (S.term.remote) q.push('whoami', 'hostname -I', 'cat /etc/os-release', 'df -h', 'free -h', 'sudo apt update', 'sudo apt install -y apache2', 'systemctl status apache2', 'curl localhost', 'exit');
+  else { q.push(S.term.os === 'win' ? 'dir' : 'ls -l'); if (S.term.os === 'linux') q.push('chmod 400 labsuser.pem'); if (i) q.push(`ssh -i labsuser.pem ${AMIS[i.ami].user}@${i.dns}`, `curl http://${i.ip}`); q.push('help', 'clear'); }
+  $('quick').innerHTML = q.map((c) => `<button data-q="${esc(c)}" title="Escribir en la terminal">${esc(c)}</button>`).join('');
+  $('files').innerHTML = S.pem || S.ppk ? `📁 ${S.term.os === 'win' ? 'Downloads' : '~/Descargas'}: ${[S.pem ? `labsuser.pem${S.term.os === 'linux' ? ` (permisos ${S.term.perm})` : ''}` : '', S.ppk ? 'labsuser.ppk' : ''].filter(Boolean).join(' · ')}` : '📁 Descargas: vacía · descarga la clave en <b>AWS Details</b>';
+}
+function echoCmd(c) { termLine(`<span class="${S.term.remote ? 'pr' : 'p'}">${esc(promptText())}</span>${esc(c)}`); }
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+let busy = false;
+
+async function runCmd(raw) {
+  const c = raw.trim();
+  const T = S.term;
+  if (T.pending) { echoCmd(c); const p = T.pending; T.pending = null; await p.cb(c); renderPrompt(); return; }
+  echoCmd(c);
+  if (!c) return;
+  T.hist.push(c); T.hi = T.hist.length;
+  busy = true;
+  try { if (T.remote) await remoteCmd(c); else await localCmd(c); } finally { busy = false; renderPrompt(); render(); }
+}
+function findHost(h) {
+  return S.instances.find((i) => i.ip && (i.ip === h || i.dns === h)) || null;
+}
+async function localCmd(c) {
+  const T = S.term, win = T.os === 'win';
+  const a = c.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g).map((x) => x.replace(/^["']|["']$/g, ''));
+  const cmd = a[0];
+  if (cmd === 'clear' || cmd === 'cls') { term().innerHTML = ''; return; }
+  if (cmd === 'help') { termLine(`Órdenes disponibles: ls / dir, ${win ? '' : 'chmod 400 labsuser.pem, '}ssh -i labsuser.pem usuario@host, curl http://IP, clear.\nCopia el comando SSH desde la consola: Instancias → Conectar → Cliente SSH.`, 'd'); return; }
+  if (cmd === 'ls' || cmd === 'dir') {
+    if (!S.pem && !S.ppk) { if (!win) termLine('', ''); return; }
+    if (win) termLine(`\n    Directorio: C:\\Users\\alumno\\Downloads\n\nMode     LastWriteTime      Length Name\n----     -------------      ------ ----\n${S.pem ? '-a----   ' + new Date().toLocaleDateString('es-ES') + '        1678 labsuser.pem\n' : ''}${S.ppk ? '-a----   ' + new Date().toLocaleDateString('es-ES') + '        1460 labsuser.ppk' : ''}`);
+    else if (a[1] === '-l' || a[1] === '-la') termLine([S.pem ? `${T.perm === '400' ? '-r--------' : T.perm === '600' ? '-rw-------' : '-rw-r--r--'} 1 alumno alumno 1678 nov 29 12:00 labsuser.pem` : '', S.ppk ? '-rw-r--r-- 1 alumno alumno 1460 nov 29 12:00 labsuser.ppk' : ''].filter(Boolean).join('\n'));
+    else termLine([S.pem ? 'labsuser.pem' : '', S.ppk ? 'labsuser.ppk' : ''].filter(Boolean).join('  '));
+    return;
+  }
+  if (cmd === 'chmod') {
+    if (win) { termLine("chmod : El término 'chmod' no se reconoce como nombre de un cmdlet, función, archivo de script o programa ejecutable.\n(En Windows no hace falta: tu carpeta de usuario ya está protegida.)", 'e'); return; }
+    if (!S.pem || !/labsuser\.pem$/.test(a[2] || '')) { termLine(`chmod: no se puede acceder a '${esc(a[2] || '')}': No existe el archivo o el directorio`, 'e'); return; }
+    if (!/^(400|600|u=r|go-rwx)$/.test(a[1])) { termLine('Usa chmod 400 labsuser.pem (solo lectura para ti).', 'w'); return; }
+    T.perm = a[1] === '600' ? '600' : '400'; S.flags.chmod = true; return;
+  }
+  if (cmd === 'curl') { const u = a[1] || ''; termLine(esc(httpFetch(u).text)); return; }
+  if (cmd === 'ping') { termLine(`PING ${esc(a[1] || '')}: 56 data bytes\nRequest timeout for icmp_seq 0\nRequest timeout for icmp_seq 1\n(El grupo de seguridad no permite ICMP: ping no sirve para comprobar la instancia. Usa ssh o el navegador.)`, 'w'); return; }
+  if (cmd === 'ssh') return sshCmd(a);
+  termLine(win ? `${esc(cmd)} : El término '${esc(cmd)}' no se reconoce como nombre de un cmdlet.` : `${esc(cmd)}: orden no encontrada`, 'e');
+}
+async function sshCmd(a) {
+  const T = S.term, win = T.os === 'win';
+  let key = null, target = null;
+  for (let k = 1; k < a.length; k++) { if (a[k] === '-i') key = a[++k]; else if (!a[k].startsWith('-')) target = a[k]; }
+  if (!target || !target.includes('@')) { termLine('usage: ssh [-i identity_file] usuario@host', 'e'); return; }
+  const [user, host] = target.split('@');
+  const i = findHost(host);
+  const known = S.instances.some((x) => x.dns === host);
+  if (!i && !/^\d+\.\d+\.\d+\.\d+$/.test(host) && !known) { await delay(400); termLine(`ssh: Could not resolve hostname ${esc(host)}: ${win ? 'No such host is known.' : 'Name or service not known'}`, 'e'); return; }
+  termLine('…', 'd');
+  if (!i || i.state !== 'running' || !allows(i, 22)) {
+    await delay(1600); term().lastChild.remove();
+    termLine(`ssh: connect to host ${esc(host)} port 22: Connection timed out`, 'e');
+    termLine(!i || i.state !== 'running' ? '↳ La instancia no está en marcha o la IP ya no es suya (cambia al detener e iniciar).' : '↳ Timeout = el cortafuegos descarta la conexión: el grupo de seguridad no permite SSH (22) desde tu IP.', 'w');
+    return;
+  }
+  await delay(500); term().lastChild.remove();
+  if (i.checks !== 'ok') { termLine(`ssh: connect to host ${esc(host)} port 22: Connection refused`, 'e'); termLine('↳ La máquina aún está arrancando y el servicio SSH no escucha. Espera a «2/2 comprobaciones superadas».', 'w'); return; }
+  const go = async () => {
+    if (key && !(S.pem && /labsuser\.pem$/.test(key))) termLine(`Warning: Identity file ${esc(key)} not accessible: No such file or directory.`, 'w');
+    const keyOk = key && S.pem && /labsuser\.pem$/.test(key);
+    if (keyOk && !win && T.perm === '644') {
+      termLine(`@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@         WARNING: UNPROTECTED PRIVATE KEY FILE!          @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\nPermissions 0644 for 'labsuser.pem' are too open.\nIt is required that your private key files are NOT accessible by others.\nThis private key will be ignored.\nLoad key "labsuser.pem": bad permissions`, 'e');
+      termLine(`${esc(user)}@${esc(host)}: Permission denied (publickey).`, 'e');
+      termLine('↳ Ejecuta primero: chmod 400 labsuser.pem', 'w'); return;
+    }
+    const A = AMIS[i.ami];
+    if (!keyOk || i.key !== 'vockey') { termLine(`${esc(user)}@${esc(host)}: Permission denied (publickey).`, 'e'); termLine(!key ? '↳ Falta la clave: añade -i labsuser.pem' : i.key !== 'vockey' ? '↳ Esta instancia se lanzó sin el par de claves vockey: labsuser.pem no le sirve.' : '↳ No se encuentra el archivo de clave en esta carpeta.', 'w'); return; }
+    if (user === 'root') { termLine(`Please login as the user "${A.user}" rather than the user "root".\n\nConnection to ${esc(host)} closed.`, 'e'); return; }
+    if (user !== A.user) { termLine(`${esc(user)}@${esc(host)}: Permission denied (publickey).`, 'e'); termLine(`↳ El usuario de ${A.label} es «${A.user}», no «${esc(user)}».`, 'w'); return; }
+    connect(i, A.user, host);
+  };
+  if (!T.known.has(i.id)) {
+    termLine(`The authenticity of host '${esc(host)} (${i.ip})' can't be established.\nED25519 key fingerprint is SHA256:${btoa(hex(32)).slice(0, 43)}.\nThis key is not known by any other names.`);
+    T.pending = { prompt:'Are you sure you want to continue connecting (yes/no/[fingerprint])? ', cb:async (ans) => {
+      if (ans !== 'yes') { termLine('Host key verification failed.', 'e'); return; }
+      T.known.add(i.id); termLine(`Warning: Permanently added '${esc(host)}' (ED25519) to the list of known hosts.`, 'w'); await go();
+    } };
+    return;
+  }
+  await go();
+}
+function connect(i, user, host) {
+  const T = S.term, A = AMIS[i.ami];
+  T.remote = i.id; T.rUser = user; T.root = false; T.via = host;
+  S.flags.ssh = true;
+  const now = new Date();
+  termLine(A.pkg === 'apt' && i.ami === 'ubuntu' ? `Welcome to Ubuntu 24.04.2 LTS (GNU/Linux 6.8.0-1024-aws x86_64)\n\n * Documentation:  https://help.ubuntu.com\n * Management:     https://landscape.canonical.com\n * Support:        https://ubuntu.com/pro\n\n System information as of ${now.toUTCString()}\n\n  System load:  0.0               Processes:             104\n  Usage of /:   25.1% of 6.71GB   Users logged in:       0\n  Memory usage: 21%               IPv4 address for enX0: ${i.priv}\n  Swap usage:   0%\n\nThe programs included with the Ubuntu system are free software.\nTo run a command as administrator (user "root"), use "sudo <command>".`
+    : `Bienvenido a ${A.os} (${i.host})`, 'd');
+  termLine('✔ ¡Conectado! Lo que escribas ahora se ejecuta en la máquina de AWS, no en tu ordenador.', 'p');
+  renderPrompt();
+}
+function disconnect() { const T = S.term; T.remote = null; T.root = false; renderPrompt(); }
+
+async function remoteCmd(c) {
+  const T = S.term, i = byId(T.remote), A = AMIS[i.ami];
+  if (!i || i.state !== 'running') { termLine('client_loop: send disconnect: Broken pipe', 'e'); disconnect(); return; }
+  const sudo = c.startsWith('sudo ');
+  const cmd = sudo ? c.slice(5).trim() : c;
+  const w = A.web;
+  if (c === 'exit' || c === 'logout') { if (T.root) { T.root = false; return; } termLine(`logout\nConnection to ${esc(T.via)} closed.`); disconnect(); return; }
+  if (c === 'clear') { term().innerHTML = ''; return; }
+  if (c === 'sudo -i' || c === 'sudo su' || c === 'sudo su -') { T.root = true; return; }
+  if (cmd === 'whoami') return termLine(T.root || sudo ? 'root' : T.rUser);
+  if (cmd === 'hostname') return termLine(i.host);
+  if (cmd === 'hostname -I' || cmd === 'ip a' || cmd === 'ip addr') return termLine(cmd === 'hostname -I' ? `${i.priv} ` : `2: enX0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001\n    inet ${i.priv}/20 metric 100 brd 172.31.${i.priv.split('.')[2]}.255 scope global dynamic enX0\n(La máquina solo conoce su IP PRIVADA. La pública la traduce AWS.)`);
+  if (cmd === 'curl ifconfig.me' || cmd === 'curl checkip.amazonaws.com') return termLine(i.ip);
+  if (cmd === 'pwd') return termLine(T.root ? '/root' : `/home/${T.rUser}`);
+  if (cmd === 'ls' || cmd === 'ls -l' || cmd === 'ls -la') return termLine('');
+  if (cmd === 'uptime') return termLine(` ${new Date().toTimeString().slice(0, 8)} up 3 min,  1 user,  load average: 0.02, 0.05, 0.01`);
+  if (cmd === 'uname -a') return termLine(`Linux ${i.host} 6.8.0-1024-aws #26-Ubuntu SMP x86_64 GNU/Linux`);
+  if (cmd === 'cat /etc/os-release' || cmd === 'lsb_release -a') return termLine(i.ami === 'ubuntu' ? 'PRETTY_NAME="Ubuntu 24.04.2 LTS"\nNAME="Ubuntu"\nVERSION_ID="24.04"\nVERSION="24.04.2 LTS (Noble Numbat)"\nID=ubuntu' : `PRETTY_NAME="${A.os}"`);
+  if (cmd === 'df -h') return termLine(`Filesystem      Size  Used Avail Use% Mounted on\n/dev/root       ${i.disk - 1.3}G  1.7G  ${(i.disk - 3).toFixed(1)}G  25% /`);
+  if (cmd === 'free -h') { const m = TYPES[i.type].mem; return termLine(`               total        used        free\nMem:           ${(m * 0.92).toFixed(1)}Gi       ${(m * 0.2).toFixed(1)}Gi       ${(m * 0.55).toFixed(1)}Gi`); }
+  if (cmd === 'nproc') return termLine(String(TYPES[i.type].cpu));
+  const isUpd = /^(apt|apt-get) update$/.test(cmd) || /^dnf (check-)?update/.test(cmd);
+  const inst = cmd.match(/^(apt|apt-get|dnf|yum) install (-y )?(\S+)$/);
+  if (isUpd || inst) {
+    if (!sudo && !T.root) return termLine(A.pkg === 'apt' ? 'E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock, are you root?\n↳ Instalar software requiere permisos de administrador: antepón sudo.' : 'Error: This command has to be run with superuser privileges (under the root user on most systems).', 'e');
+    if ((cmd.startsWith('dnf') || cmd.startsWith('yum')) && A.pkg === 'apt') return termLine(`sudo: ${cmd.split(' ')[0]}: command not found\n↳ ${A.label} usa apt, no dnf.`, 'e');
+    if (cmd.startsWith('apt') && A.pkg === 'dnf') return termLine('sudo: apt: command not found\n↳ Amazon Linux usa dnf.', 'e');
+    if (isUpd) { for (const l of ['Hit:1 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble InRelease', 'Get:2 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]', 'Get:3 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]', 'Fetched 2.4 MB in 1s (2,120 kB/s)', 'Reading package lists... Done']) { termLine(l, 'd'); await delay(160); } i.apt = true; return; }
+    const pkgName = inst[3];
+    if (pkgName !== w) return termLine(`E: Unable to locate package ${esc(pkgName)}`, 'e');
+    if (A.pkg === 'apt' && !i.apt) termLine('(Consejo: en una máquina recién creada conviene ejecutar antes sudo apt update.)', 'w');
+    for (const l of ['Reading package lists... Done', 'Building dependency tree... Done', `The following NEW packages will be installed:\n  ${w} ${w}-bin ${w}-data ${w}-utils libapr1t64 libaprutil1t64 ssl-cert`, 'Need to get 1,925 kB of archives.', `Setting up ${w} (2.4.58-1ubuntu8.5) ...`, `Created symlink /etc/systemd/system/multi-user.target.wants/${w}.service → /usr/lib/systemd/system/${w}.service.`]) { termLine(l, 'd'); await delay(220); }
+    i.web = { installed:true, running:A.pkg === 'apt', index:i.web?.index || null };
+    if (A.pkg === 'apt') termLine(`✔ Apache instalado y en marcha. Ahora prueba: curl localhost`, 'p');
+    return;
+  }
+  const sc = cmd.match(/^systemctl (start|enable --now|enable|stop|restart|status) (\S+)$/);
+  if (sc) {
+    if (sc[2] !== w || !i.web?.installed) return termLine(`Unit ${esc(sc[2])}.service could not be found.`, 'e');
+    if (sc[1] === 'status') return termLine(`● ${w}.service - The Apache HTTP Server\n     Loaded: loaded (/usr/lib/systemd/system/${w}.service; enabled)\n     Active: ${i.web.running ? '<span style="color:#7ee787">active (running)</span>' : 'inactive (dead)'}`);
+    if (!sudo && !T.root) return termLine('Failed to ' + sc[1].split(' ')[0] + ` ${w}.service: Access denied\n↳ Usa sudo.`, 'e');
+    if (sc[1] === 'stop') i.web.running = false; else if (sc[1] !== 'enable') i.web.running = true;
+    return;
+  }
+  if (/^curl (http:\/\/)?(localhost|127\.0\.0\.1)\/?$/.test(cmd)) {
+    if (!i.web?.running) return termLine('curl: (7) Failed to connect to localhost port 80 after 0 ms: Couldn\'t connect to server', 'e');
+    return termLine(esc(i.web.index || '<!DOCTYPE html>\n<html> … <title>Apache2 Ubuntu Default Page: It works</title> … </html>'));
+  }
+  const tee = c.match(/^echo\s+["'](.*)["']\s*\|\s*(sudo\s+)?tee\s+\/var\/www\/html\/index\.html$/);
+  if (tee) {
+    if (!i.web?.installed) return termLine('tee: /var/www/html/index.html: No such file or directory', 'e');
+    if (!tee[2] && !T.root) return termLine('tee: /var/www/html/index.html: Permission denied', 'e');
+    i.web.index = tee[1]; return termLine(esc(tee[1]));
+  }
+  if (cmd === 'help') return termLine('Prueba: whoami · hostname -I · cat /etc/os-release · df -h · free -h · sudo apt update · sudo apt install -y apache2 · systemctl status apache2 · curl localhost · echo "<h1>Hola</h1>" | sudo tee /var/www/html/index.html · exit', 'd');
+  if (/^(nano|vi|vim) /.test(cmd)) return termLine('(El editor no está disponible en esta simulación. Usa: echo "texto" | sudo tee archivo)', 'w');
+  termLine(`${esc(cmd.split(' ')[0])}: command not found`, 'e');
+}
+
+// Navegador / curl desde tu ordenador
+function httpFetch(raw) {
+  let u = raw.trim(); if (!u) return { ok:false, code:'', text:'' };
+  if (!/^https?:\/\//.test(u)) u = 'http://' + u;
+  const https = u.startsWith('https'), host = u.replace(/^https?:\/\//, '').split(/[/:]/)[0];
+  const i = findHost(host), port = https ? 443 : 80;
+  if (!i && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) return { ok:false, code:'DNS_PROBE_FINISHED_NXDOMAIN', text:`curl: (6) Could not resolve host: ${host}`, why:'Ese nombre no existe.' };
+  if (!i || i.state !== 'running' || !allows(i, port)) return { ok:false, code:'ERR_CONNECTION_TIMED_OUT', text:`curl: (28) Failed to connect to ${host} port ${port}: Connection timed out`, why:!i || i.state !== 'running' ? 'No hay ninguna instancia en marcha con esa IP.' : `El <b>grupo de seguridad</b> no permite el puerto ${port} (${https ? 'HTTPS' : 'HTTP'}): el cortafuegos descarta la petición y el navegador espera hasta rendirse. Añade la regla en Grupos de seguridad.` };
+  if (https || !i.web?.running) return { ok:false, code:'ERR_CONNECTION_REFUSED', text:`curl: (7) Failed to connect to ${host} port ${port}: Connection refused`, why:https ? 'El puerto 443 está abierto, pero Apache no tiene configurado HTTPS (certificado TLS): nadie escucha en 443.' : 'El puerto 80 está abierto, pero en la máquina no hay ningún servidor web escuchando. Instálalo (sudo apt install -y apache2) o usa los datos de usuario al lanzar.' };
+  return { ok:true, i, text:i.web.index || '<!DOCTYPE html><html><head><title>Apache2 Ubuntu Default Page: It works</title></head><body>…It works!…</body></html>' };
+}
+function browse() {
+  const r = httpFetch($('url').value);
+  const pg = $('page');
+  if (!r.code && !r.ok) { pg.innerHTML = ''; return; }
+  if (r.ok) {
+    S.flags.web = true;
+    pg.innerHTML = r.i.web.index ? `<div style="font-family:Georgia,serif">${r.i.web.index.replace(/<script/gi, '&lt;script')}</div>`
+      : `<div style="max-width:620px;margin:auto;border:1px solid #ccc;font-family:Arial"><div style="background:#e95420;color:#fff;padding:14px 18px;font-size:22px">🟠 Apache2 Default Page <span style="float:right;font-weight:700">It works!</span></div><div style="padding:14px 18px;font-size:13px">This is the default welcome page used to test the correct operation of the Apache2 server after installation on Ubuntu systems. If you can read this page, it means that the Apache HTTP server installed at this site is working properly. You should <b>replace this file</b> (located at <tt>/var/www/html/index.html</tt>) before continuing to operate your HTTP server.</div></div>
+        <p style="color:#137333;font-size:13px;margin-top:14px">✔ ¡Tu servidor en AWS responde desde Internet! Puedes cambiar la página con: <code>echo "&lt;h1&gt;Hola&lt;/h1&gt;" | sudo tee /var/www/html/index.html</code></p>`;
+  } else pg.innerHTML = `<div style="max-width:520px;margin:30px auto;font-family:Arial"><div style="font-size:42px">😟</div><h2 style="font-weight:400">No se puede acceder a este sitio web</h2><p style="color:#5f6368">${esc($('url').value)} ${r.code === 'ERR_CONNECTION_TIMED_OUT' ? 'ha tardado demasiado en responder.' : r.code === 'ERR_CONNECTION_REFUSED' ? 'ha rechazado la conexión.' : 'no se encuentra.'}</p><p style="color:#5f6368;font-size:12px">${r.code}</p><div style="background:#f1f3f4;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:14px">💡 ${r.why}</div></div>`;
+  render();
+}
+
+// ════════════════════════════════════════════════════════════
+//  GUÍA
+// ════════════════════════════════════════════════════════════
+const ubuntuRunning = () => S.instances.find((i) => i.ami === 'ubuntu' && i.state === 'running');
+const STEPS = [
+  { t:'Pulsa <b>Start Lab</b> y espera a que el punto <b>AWS</b> esté verde.', ok:() => S.lab === 'ready', why:'El Learner Lab te da una cuenta de AWS temporal con crédito limitado. Cada sesión dura 4 horas; al terminar, las instancias en marcha se detienen.' },
+  { t:'<b>AWS Details</b> → <b>Download PEM</b>: guarda <code>labsuser.pem</code>.', ok:() => S.pem, why:'Es la clave privada del par «vockey». Es tu «llave» de la máquina: no la compartas.' },
+  { t:'<b>Abrir consola AWS</b> → EC2 → <b>Lanzar instancias</b>.', ok:() => S.view === 'launch' || S.instances.length > 0, why:'La consola es la web para gestionar AWS. EC2 es el servicio de máquinas virtuales.' },
+  { t:'Nombre, AMI <b>Ubuntu Server 24.04</b>, tipo <b>t2.micro</b>, par de claves <b>vockey</b>.', ok:() => S.instances.some((i) => i.ami === 'ubuntu' && i.key === 'vockey' && live(i)), why:'La AMI es el sistema operativo; el tipo, la potencia; vockey, la cerradura que abre tu labsuser.pem.' },
+  { t:'Grupo de seguridad: permitir <b>SSH</b> (y HTTP para la web) → <b>Lanzar instancia</b>.', ok:() => S.instances.some((i) => i.ami === 'ubuntu' && live(i) && sgOf(i).rules.some((r) => r.port === 22)), why:'Sin la regla del puerto 22, el cortafuegos bloquea SSH y la conexión acaba en «timed out».' },
+  { t:'Espera a <b>En ejecución</b> y <b>2/2 comprobaciones superadas</b>.', ok:() => S.instances.some((i) => i.ami === 'ubuntu' && i.checks === 'ok' && i.state === 'running'), why:'Mientras arranca, SSH responde «Connection refused».' },
+  { t:'En tu terminal: <code>chmod 400 labsuser.pem</code> (en Windows no hace falta).', ok:() => S.flags.chmod || (S.term.os === 'win' && S.pem), why:'SSH rechaza claves que otros usuarios podrían leer («UNPROTECTED PRIVATE KEY FILE»).' },
+  { t:'Conecta: <code>ssh -i labsuser.pem ubuntu@IP-o-DNS</code> y responde <code>yes</code>.', ok:() => S.flags.ssh, why:'El usuario de Ubuntu es «ubuntu». La primera vez SSH te pide confirmar la huella de la máquina.' },
+  { t:'Extra: <code>sudo apt update</code>, <code>sudo apt install -y apache2</code> y visita <code>http://IP</code> en el navegador.', ok:() => S.flags.web, why:'Necesitas el puerto 80 abierto en el grupo de seguridad. «Timed out» = cortafuegos; «refused» = no hay servidor escuchando.' },
+  { t:'Al acabar: <b>Detener</b> o <b>Terminar</b> la instancia y <b>End Lab</b>.', ok:() => S.flags.ssh && S.lab === 'stopped' || (S.flags.ssh && S.instances.every((i) => i.state !== 'running')), why:'Una instancia encendida gasta crédito aunque no la uses. Detenida: solo paga el disco. Terminada: se borra para siempre.' },
+];
+function renderSteps() {
+  const first = STEPS.findIndex((s) => !s.ok());
+  const html = STEPS.map((s, k) => `<li class="${s.ok() ? 'ok' : k === first ? 'now' : ''}">${s.t}<details><summary>¿Por qué?</summary><p>${s.why}</p></details></li>`).join('');
+  const el = $('steps');
+  if (el.dataset.html !== html) {
+    const open = [...el.querySelectorAll('details')].map((d) => d.open);
+    el.innerHTML = html; el.dataset.html = html;
+    el.querySelectorAll('details').forEach((d, k) => { d.open = !!open[k]; });
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  RENDER
+// ════════════════════════════════════════════════════════════
+let lastMain = '';
+function render() {
+  const dot = $('awsDot'); dot.className = 'awsdot ' + (S.lab === 'ready' ? 'ready' : S.lab === 'starting' ? 'starting' : '');
+  $('startLab').disabled = S.lab !== 'stopped'; $('endLab').disabled = S.lab === 'stopped';
+  $('consoleBtn').disabled = S.lab !== 'ready';
+  const h = Math.floor(S.session / 3600), m = Math.floor(S.session % 3600 / 60);
+  $('sessTime').textContent = `⏳ ${h}:${String(m).padStart(2, '0')}`;
+  $('budget').textContent = `💳 ${fmt(S.budget, 3)} $ de 50 $`;
+  let html, crumb = 'EC2';
+  if (S.details) html = viewDetails();
+  else if (S.lab !== 'ready' || !S.consoleOpen) html = S.lab === 'ready' ? `<div class="locked"><h1>Laboratorio listo</h1><p>Pulsa <b>Abrir consola AWS</b> en la barra superior.</p></div>` : viewLocked();
+  else {
+    const V = { home:viewHome, launch:viewLaunch, launched:viewLaunched, instances:viewInstances, connect:viewConnect, sgs:viewSgs, keys:viewKeys }[S.view];
+    html = V(); crumb = { home:'EC2 › Panel', launch:'EC2 › Instancias › Lanzar una instancia', launched:'EC2 › Instancias › Lanzar una instancia', instances:'EC2 › Instancias', connect:'EC2 › Instancias › Conectarse', sgs:'EC2 › Grupos de seguridad', keys:'EC2 › Pares de claves' }[S.view];
+  }
+  $('crumbs').textContent = crumb;
+  document.querySelectorAll('.side a').forEach((a) => a.classList.toggle('cur', a.dataset.nav === S.view || (S.view === 'connect' && a.dataset.nav === 'instances')));
+  const main = $('main');
+  if (html !== lastMain) {
+    const a = document.activeElement, id = a && main.contains(a) ? a.id : null, pos = a && a.selectionStart;
+    const sc = main.scrollTop;
+    main.innerHTML = html; lastMain = html; main.scrollTop = sc;
+    if (id && $(id)) { $(id).focus(); try { if (pos != null) $(id).setSelectionRange(pos, pos); } catch (e) {} }
+    restoreHl();
+  }
+  renderSteps(); renderPrompt();
+}
+// Actualizaciones periódicas: no redibujar el asistente mientras se escribe en él
+function renderLight() {
+  const a = document.activeElement;
+  if (S.view === 'launch' && $('main').contains(a)) { renderSteps(); return; }
+  render();
+}
+function viewDetails() {
+  return `<h1>AWS Details</h1><div class="card"><div class="in">
+   <p>Cloud Access · AWS CLI: <i>credenciales temporales de esta sesión</i></p>
+   <p><b>SSH key</b> (clave privada del par <b>vockey</b>):</p>
+   <div class="row"><button class="btn pri" id="dlPem">Download PEM</button><button class="btn" id="dlPpk">Download PPK</button></div>
+   <p class="hint">PEM: para <b>ssh</b> en Linux, macOS y Windows 10/11 (PowerShell). PPK: para PuTTY.</p>
+   <p>Region: <b>us-east-1</b> · Session time remaining: ${Math.floor(S.session / 3600)}h ${Math.floor(S.session % 3600 / 60)}min</p>
+   ${S.pem ? '<div class="okbox">✔ labsuser.pem descargado en tu carpeta de Descargas.</div>' : ''}
+   <button class="btn" id="closeDetails">Cerrar</button></div></div>`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  EVENTOS
+// ════════════════════════════════════════════════════════════
+$('startLab').onclick = startLab;
+$('endLab').onclick = () => { endLab(); S.consoleOpen = false; render(); };
+$('detailsBtn').onclick = () => { S.details = true; render(); };
+$('consoleBtn').onclick = () => { S.consoleOpen = true; S.details = false; if (S.view === 'launched') S.view = 'instances'; render(); };
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const nav = t.closest('[data-nav]');
+  if (nav) { e.preventDefault(); S.view = nav.dataset.nav; S.menu = false; S.details = false; if (S.view === 'launch') S.wiz.err = ''; render(); return; }
+  if (t.id === 'dlPem') { S.pem = true; render(); return; }
+  if (t.id === 'dlPpk') { S.ppk = true; render(); return; }
+  if (t.id === 'closeDetails') { S.details = false; render(); return; }
+  const ami = t.closest('[data-ami]'); if (ami) { S.wiz.ami = ami.dataset.ami; S.wiz.disk = AMIS[S.wiz.ami].disk; if (S.wiz.userData) S.wiz.userData = udScript(); render(); return; }
+  if (t.id === 'wUDbtn') { S.wiz.userData = udScript(); render(); return; }
+  if (t.id === 'launchBtn') { launchFromWizard(); return; }
+  const row = t.closest('[data-row]'); if (row) { S.sel = row.dataset.row; S.menu = false; render(); return; }
+  if (t.id === 'stateMenu') { S.menu = !S.menu; render(); return; }
+  const act = t.closest('[data-act]'); if (act) { instAction(act.dataset.act); return; }
+  if (t.id === 'connectBtn') { S.view = 'connect'; render(); return; }
+  const ct = t.closest('[data-ctab]'); if (ct) { S.connectTab = ct.dataset.ctab; render(); return; }
+  const paste = t.closest('[data-paste]'); if (paste) { showTerm(); $('cmd').value = paste.dataset.paste; $('cmd').focus(); return; }
+  if (t.id === 'eicBtn') { eic(); return; }
+  const add = t.closest('[data-addrule]'); if (add) { const g = S.sgs.find((x) => x.id === add.dataset.addrule); const [type, port] = $('nt_' + g.id).value.split(':'); const src = $('ns_' + g.id).value; if (!g.rules.some((r) => r.port === +port && r.src === src)) g.rules.push({ type, port:+port, src }); render(); return; }
+  const del = t.closest('[data-delrule]'); if (del) { const [gid, k] = del.dataset.delrule.split(':'); S.sgs.find((x) => x.id === gid).rules.splice(+k, 1); render(); return; }
+  const q = t.closest('[data-q]'); if (q) { $('cmd').value = q.dataset.q; $('cmd').focus(); return; }
+  if (S.menu && !t.closest('.menu')) { S.menu = false; render(); }
+});
+document.addEventListener('input', (e) => {
+  const w = S.wiz, t = e.target;
+  if (t.id === 'wName') w.name = t.value;
+  if (t.id === 'wUD') w.userData = t.value;
+  if (t.id === 'wDisk') w.disk = +t.value || 8;
+});
+document.addEventListener('change', (e) => {
+  const w = S.wiz, t = e.target;
+  if (t.id === 'wType') w.type = t.value;
+  else if (t.id === 'wKey') w.key = t.value;
+  else if (t.name === 'sgm') { w.sgMode = t.value; w.sgSel = w.sgSel || S.sgs[0].id; }
+  else if (t.id === 'wSgSel') w.sgSel = t.value;
+  else if (t.id === 'wSsh') w.ssh = t.checked;
+  else if (t.id === 'wSshSrc') w.sshSrc = t.value;
+  else if (t.id === 'wHttps') w.https = t.checked;
+  else if (t.id === 'wHttp') w.http = t.checked;
+  else return;
+  if (S.view === 'launch') { lastMain = ''; render(); }
+});
+function udScript() {
+  const A = AMIS[S.wiz.ami];
+  return A.pkg === 'apt' ? '#!/bin/bash\napt-get update -y\napt-get install -y apache2\nsystemctl enable --now apache2\necho "<h1>Hola desde $(hostname)</h1>" > /var/www/html/index.html' : '#!/bin/bash\ndnf install -y httpd\nsystemctl enable --now httpd\necho "<h1>Hola desde $(hostname)</h1>" > /var/www/html/index.html';
+}
+function instAction(a) {
+  const i = byId(S.sel); S.menu = false; if (!i) return;
+  if (a === 'stop' && i.state === 'running') { i.state = 'stopping'; i.t = 2; i.checks = '—'; if (S.term.remote === i.id) { termLine('Connection to host closed by remote host.', 'w'); disconnect(); } }
+  if (a === 'start' && i.state === 'stopped') { i.state = 'pending'; i.t = 3; if (i.web) i.web.running = i.web.installed; }
+  if (a === 'reboot' && i.state === 'running') { i.checks = 'init'; i.ct = 3; if (S.term.remote === i.id) { termLine('Connection to host closed by remote host.', 'w'); disconnect(); } }
+  if (a === 'terminate' && live(i)) { if (!confirm(`¿Terminar ${i.id}? Se eliminará con su disco y no se podrá recuperar.`)) return; i.state = 'shutting-down'; i.t = 2; i.checks = '—'; if (S.term.remote === i.id) { termLine('Connection to host closed by remote host.', 'w'); disconnect(); } }
+  render();
+}
+function eic() {
+  const i = byId(S.sel);
+  if (!i || i.state !== 'running' || i.checks !== 'ok' || !allows(i, 22, true)) {
+    alert('Failed to connect to your instance\nError establishing SSH connection to your instance. Try again later.\n\n' + (i && i.state === 'running' && i.checks === 'ok' ? 'Causa: el grupo de seguridad no permite SSH (22) desde las IP de EC2 Instance Connect (por ejemplo, 0.0.0.0/0).' : 'Causa: la instancia aún no está lista.'));
+    return;
+  }
+  showTerm(); termLine('— EC2 Instance Connect (sesión en el navegador, sin labsuser.pem) —', 'd');
+  connect(i, AMIS[i.ami].user, i.dns);
+}
+function showTerm() { $('tabTerm').classList.add('on'); $('tabWeb').classList.remove('on'); $('termPane').style.display = 'flex'; $('webPane').hidden = true; }
+$('tabTerm').onclick = showTerm;
+$('tabWeb').onclick = () => { $('tabWeb').classList.add('on'); $('tabTerm').classList.remove('on'); $('termPane').style.display = 'none'; $('webPane').hidden = false; const i = S.instances.find((x) => x.state === 'running'); if (i && !$('url').value) $('url').value = `http://${i.ip}`; };
+$('go').onclick = browse;
+$('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') browse(); });
+$('osSel').onchange = (e) => { if (S.term.remote) { $('osSel').value = S.term.os; return; } S.term.os = e.target.value; termLine(e.target.value === 'win' ? 'Windows PowerShell — ssh viene incluido en Windows 10/11.' : 'Terminal de Linux/macOS (bash).', 'd'); renderPrompt(); };
+$('cmd').addEventListener('keydown', async (e) => {
+  const T = S.term;
+  if (e.key === 'Enter' && !busy) { const v = e.target.value; e.target.value = ''; await runCmd(v); }
+  else if (e.key === 'ArrowUp') { if (T.hi > 0) { T.hi--; e.target.value = T.hist[T.hi]; } e.preventDefault(); }
+  else if (e.key === 'ArrowDown') { if (T.hi < T.hist.length) { T.hi++; e.target.value = T.hist[T.hi] || ''; } e.preventDefault(); }
+});
+$('resetBtn').onclick = () => { if (!demo.on && !confirm('¿Reiniciar la práctica desde cero?')) return; stopDemo(); reset(); };
+
+// ════════════════════════════════════════════════════════════
+//  DEMOSTRACIÓN AUTOMÁTICA
+// ════════════════════════════════════════════════════════════
+const demo = { on:false, hl:null };
+function narr(t) { const n = $('narr'); n.hidden = !t; n.innerHTML = t || ''; }
+function setHl(sel) { demo.hl = sel; restoreHl(); }
+function restoreHl() { document.querySelectorAll('.hl').forEach((x) => x.classList.remove('hl')); if (demo.hl) { const el = document.querySelector(demo.hl); if (el) { el.classList.add('hl'); el.scrollIntoView({ block:'center', behavior:'smooth' }); } } }
+async function w(ms) { const t0 = performance.now(); while (performance.now() - t0 < ms) { if (!demo.on) throw new Error('stop'); await delay(50); } }
+async function click(sel, ms = 900) { setHl(sel); await w(ms); const el = document.querySelector(sel); if (el) el.click(); await w(350); }
+async function typeInto(sel, text) { setHl(sel); const el = document.querySelector(sel); el.focus(); for (const ch of text) { el.value += ch; el.dispatchEvent(new Event('input', { bubbles:true })); await w(55); } await w(300); el.blur(); }
+async function typeCmd(text, ms = 45) { showTerm(); setHl('#cmd'); const el = $('cmd'); el.value = ''; for (const ch of text) { el.value += ch; await w(ms); } await w(450); el.value = ''; await runCmd(text); await w(700); }
+async function waitFor(cond, ms = 20000) { const t0 = performance.now(); while (!cond()) { if (performance.now() - t0 > ms) return; await w(150); } }
+async function runDemo() {
+  reset(); demo.on = true; $('demoBtn').textContent = '■ Detener demostración';
+  try {
+    narr('<b>1.</b> Iniciamos el laboratorio con <b>Start Lab</b>. Esperamos a que el punto AWS se ponga verde.');
+    await click('#startLab', 1400); await waitFor(() => S.lab === 'ready'); await w(600);
+    narr('<b>2.</b> En <b>AWS Details</b> descargamos la clave privada <b>labsuser.pem</b>.');
+    await click('#detailsBtn'); await click('#dlPem', 1300); await w(900); await click('#closeDetails', 600);
+    narr('<b>3.</b> Abrimos la <b>consola de AWS</b> y, en EC2, pulsamos <b>Lanzar instancias</b>.');
+    await click('#consoleBtn'); await click('#homeLaunch', 1200);
+    narr('<b>4.</b> Le damos un <b>nombre</b> a la máquina.');
+    await typeInto('#wName', 'servidor-ubuntu');
+    narr('<b>5.</b> Elegimos la <b>AMI</b>: <b>Ubuntu Server 24.04 LTS</b>. El usuario para entrar será <b>ubuntu</b>.');
+    await click('#ami_ubuntu', 1200); setHl('#cardAmi'); await w(2200);
+    narr('<b>6.</b> <b>Tipo de instancia</b>: t2.micro (1 vCPU, 1 GiB). Suficiente para practicar y apto para la capa gratuita.');
+    setHl('#cardType'); await w(2600);
+    narr('<b>7.</b> <b>Par de claves</b>: <b>vockey</b>. Su clave privada es el labsuser.pem que hemos descargado.');
+    setHl('#cardKey'); await w(2600);
+    narr('<b>8.</b> <b>Grupo de seguridad</b> (cortafuegos): permitimos <b>SSH</b> para conectarnos y <b>HTTP</b> para ver una web.');
+    setHl('#chkSsh'); await w(1800); await click('#wHttp', 900); setHl('#cardNet'); await w(1500);
+    narr('<b>9.</b> Almacenamiento: disco de 8 GiB. ¡Listo! Pulsamos <b>Lanzar instancia</b>.');
+    setHl('#cardDisk'); await w(1600); await click('#launchBtn', 1200); await w(1200);
+    await click('#viewAll', 900);
+    narr('<b>10.</b> La instancia pasa de <b>Pendiente</b> a <b>En ejecución</b> y supera las <b>comprobaciones de estado</b>. Recibe una IP pública.');
+    setHl('#instTable'); await waitFor(() => S.instances[0]?.checks === 'ok'); await w(1500);
+    narr('<b>11.</b> Seleccionamos la instancia y pulsamos <b>Conectar</b> → pestaña <b>Cliente SSH</b>: AWS nos da los comandos.');
+    await click('#connectBtn', 1200); await click('#tabSsh', 600); setHl('#cmdSsh'); await w(2800);
+    narr('<b>12.</b> En la <b>terminal de nuestro ordenador</b>: protegemos la clave con <b>chmod 400</b> (si no, SSH la rechaza).');
+    await typeCmd('ls -l'); await typeCmd('chmod 400 labsuser.pem'); await typeCmd('ls -l');
+    narr('<b>13.</b> Nos conectamos por <b>SSH</b> con la clave y el usuario <b>ubuntu</b>. La primera vez confirmamos la huella con <b>yes</b>.');
+    const i = S.instances[0];
+    await typeCmd(`ssh -i labsuser.pem ubuntu@${i.dns}`, 25); await typeCmd('yes', 120);
+    narr('<b>14.</b> ¡Dentro! Ya estamos en la máquina de AWS. Comprobamos quiénes somos, su IP <b>privada</b> y el sistema.');
+    await typeCmd('whoami'); await typeCmd('hostname -I'); await typeCmd('cat /etc/os-release');
+    narr('<b>15.</b> Extra: instalamos el servidor web <b>Apache</b>.');
+    await typeCmd('sudo apt update'); await typeCmd('sudo apt install -y apache2'); await typeCmd('curl localhost');
+    narr('<b>16.</b> Abrimos la IP pública en el <b>navegador</b> de nuestro ordenador: ¡la web responde desde AWS!');
+    $('tabWeb').click(); setHl('#url'); $('url').value = `http://${i.ip}`; await w(1500); browse(); setHl('#page'); await w(3500);
+    narr('✅ <b>Fin.</b> Recuerda: al terminar, <b>detén o termina</b> la instancia y pulsa <b>End Lab</b>. Ahora prueba a hacerlo tú: pulsa ↺ Reiniciar.');
+    setHl(null);
+  } catch (e) { if (e.message !== 'stop') console.error(e); }
+  demo.on = false; $('demoBtn').textContent = '▶ Ver demostración';
+}
+function stopDemo() { demo.on = false; setHl(null); narr(''); $('demoBtn').textContent = '▶ Ver demostración'; }
+$('demoBtn').onclick = () => { if (demo.on) stopDemo(); else runDemo(); };
+
+function reset() {
+  S = fresh(); S.consoleOpen = false; lastMain = '';
+  $('osSel').value = 'linux';
+  term().innerHTML = '';
+  termLine('Terminal de tu ordenador (simulada). Escribe help para ver las órdenes o usa los botones de abajo.', 'd');
+  $('page').innerHTML = '<p style="color:#5f6368">Escribe la IP pública de tu instancia (p. ej. <code>http://3.91.10.20</code>) para ver su web.</p>';
+  $('url').value = ''; showTerm(); narr(''); demo.hl = null;
+  render();
+}
+reset();
+setInterval(tick, 250);
+</script>
 <script src="../../shared/nav.js" data-pos="top-left"></script>
 </body>
 </html>
