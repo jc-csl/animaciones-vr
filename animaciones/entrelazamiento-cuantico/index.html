@@ -19,7 +19,11 @@
     <style>
         header.top { top: 10px; width: min(760px, 70vw); }
         header.top h1 { font-size: 22px; }
-        #eq { margin-top: 4px; font-size: 15px; pointer-events: none; }
+        #eq { margin-top: 2px; font-size: 15px; pointer-events: none; }
+        .kinds { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 6px; pointer-events: auto; }
+        .kinds button { font: inherit; font-size: 14px; font-weight: 600; color: var(--fg); background: rgba(29,38,56,.9); border: 1px solid var(--border); border-radius: 20px; padding: 6px 14px; cursor: pointer; }
+        .kinds button:hover { border-color: rgba(255,255,255,.3); }
+        .kinds button.on { background: var(--accent); color: #1a1400; border-color: var(--accent); }
         #eq .katex-display { margin: 2px 0; }
         /* Paneles de probabilidad que siguen a cada esfera */
         .qp { position: absolute; z-index: 6; width: 230px; transform: translate(-50%, 0); background: rgba(16,22,35,.82); border: 1px solid var(--border);
@@ -59,6 +63,12 @@
 <body>
     <header class="top">
         <h1>Entrelazamiento: mide un qubit… y el otro cambia</h1>
+        <div class="kinds" role="radiogroup" aria-label="Tipo de par">
+            <button data-kind="phi+" role="radio" title="Al medir, A y B dan lo mismo">= Iguales</button>
+            <button data-kind="psi-" role="radio" title="Al medir, A y B dan lo contrario">⇅ Opuestos</button>
+            <button data-kind="perp" role="radio" title="El estado de B queda girado 90° respecto al de A">⟂ A 90°</button>
+            <button data-kind="indep" role="radio" title="Dos qubits independientes, para comparar">✕ Sin entrelazar</button>
+        </div>
         <div id="eq"></div>
     </header>
 
@@ -85,10 +95,10 @@
     <aside id="more" class="panel">
         <details class="help">
             <summary>¿Qué estoy viendo?</summary>
-            <p>Dos qubits <b>entrelazados</b> en el estado <b>|Ψ⁻⟩</b>: siempre dan resultados <b>opuestos</b>. Si uno da 0, el otro da 1, y al revés.</p>
+            <p>Dos qubits <b>entrelazados</b>. Arriba eliges cómo están ligados: <b>iguales</b> (si A da 0, B da 0), <b>opuestos</b> (si A da 0, B da 1), <b>a 90°</b> (B queda en el ecuador) o <b>sin entrelazar</b>, para comparar.</p>
             <p><b>Antes de medir</b>, ninguno de los dos tiene valor: cada uno tiene un 50 % de dar 0 y un 50 % de dar 1. Por eso la flecha está recogida en el centro.</p>
-            <p><b>Al medir uno</b>, el resultado sale al azar, pero el otro queda <b>al instante</b> con el valor contrario, sin tocarlo y aunque esté muy lejos. Eso es el <b>colapso</b>.</p>
-            <p><b>Haz clic o arrastra</b> sobre una esfera para medir ese qubit en la dirección que señalas: el otro apunta siempre al lado contrario.</p>
+            <p><b>Al medir uno</b>, el resultado sale al azar, pero el otro queda <b>al instante</b> en un estado definido, sin tocarlo y aunque esté muy lejos. Eso es el <b>colapso</b>.</p>
+            <p><b>Haz clic o arrastra</b> sobre una esfera para medir ese qubit en la dirección que señalas, y mira cómo responde el otro.</p>
             <p>Después de medir, el par deja de estar entrelazado. Pulsa <b>Reiniciar simulación</b> para preparar un par nuevo.</p>
         </details>
         <details class="help" style="margin-top:8px">
@@ -100,7 +110,7 @@
         <details class="help" style="margin-top:8px">
             <summary>Más opciones</summary>
             <label class="small">Tipo de entrelazamiento:
-                <select id="state"><option value="psi-">Ψ⁻: resultados opuestos (0↔1)</option><option value="phi+">Φ⁺: resultados iguales (0↔0)</option></select></label>
+                <select id="state"><option value="phi+">Φ⁺: iguales</option><option value="psi-">Ψ⁻: opuestos</option><option value="perp">A 90°</option><option value="indep">Sin entrelazar</option><option value="phi-">Φ⁻: iguales en 0/1, opuestos en ±</option><option value="psi+">Ψ⁺: opuestos en 0/1, iguales en ±</option></select></label>
             <p class="small">¿Quieres ir más allá? <a href="avanzado.html">Modo avanzado</a>: correlaciones en cualquier dirección y test de Bell. · <a href="original.html">Versión original</a></p>
             <p class="small">Aviso: el entrelazamiento no sirve para enviar mensajes. Quien mide B sin conocer el resultado de A ve un 50/50 aleatorio; la coincidencia solo se descubre al comparar los resultados.</p>
         </details>
@@ -118,13 +128,19 @@
     const h = Math.SQRT1_2;
 
     // ───────── Física: dos qubits, amplitudes c[2·a + b] de |00⟩ |01⟩ |10⟩ |11⟩
+    // rel: cómo queda B respecto a A tras medir A; tally: qué muestra el experimento de 100 pares
     const BELL = {
-        'psi-': { c: [0, h, -h, 0], tex: '|\\Psi^-\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|0\\rangle_A|1\\rangle_B - |1\\rangle_A|0\\rangle_B\\big)', rule: 'opuesto' },
-        'phi+': { c: [h, 0, 0, h], tex: '|\\Phi^+\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|0\\rangle_A|0\\rangle_B + |1\\rangle_A|1\\rangle_B\\big)', rule: 'igual' },
+        'phi+': { c: [h, 0, 0, h], tex: '|\\Phi^+\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|0\\rangle_A|0\\rangle_B + |1\\rangle_A|1\\rangle_B\\big)', rel: 'apunta en la <b>misma</b> dirección (con el eje y reflejado)', tally: 'same' },
+        'psi-': { c: [0, h, -h, 0], tex: '|\\Psi^-\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|0\\rangle_A|1\\rangle_B - |1\\rangle_A|0\\rangle_B\\big)', rel: 'apunta al lado <b>contrario</b>', tally: 'opp' },
+        'perp': { c: [0.5, 0.5, 0.5, -0.5], tex: '\\tfrac{1}{\\sqrt{2}}\\big(|0\\rangle_A|{+}\\rangle_B + |1\\rangle_A|{-}\\rangle_B\\big)', rel: 'queda girado <b>90°</b> (los polos de A van al ecuador de B)', tally: 'perp' },
+        'indep': { c: [0.5, 0.5, 0.5, 0.5], tex: '|{+}\\rangle_A \\otimes |{+}\\rangle_B \\quad \\text{(sin entrelazar)}', rel: '<b>no cambia</b>: no están entrelazados', tally: 'indep' },
+        'phi-': { c: [h, 0, 0, -h], tex: '|\\Phi^-\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|00\\rangle - |11\\rangle\\big)', rel: 'da lo mismo en 0/1 y lo contrario en ±', tally: 'same' },
+        'psi+': { c: [0, h, h, 0], tex: '|\\Psi^+\\rangle = \\tfrac{1}{\\sqrt{2}}\\big(|01\\rangle + |10\\rangle\\big)', rel: 'da lo contrario en 0/1 y lo mismo en ±', tally: 'opp' },
     };
+    const isEntangled = () => 2 * K.abs(K.sub(mul(c[0], c[3]), mul(c[1], c[2]))) > 1e-6; // concurrencia > 0
     let kind = 'psi-';
     let c = BELL[kind].c.map((x) => C(x));
-    let entangled = true;
+    let entangled = true, measuredOnce = false;
 
     function rho(which) {
         const r = [[C(0), C(0)], [C(0), C(0)]];
@@ -224,6 +240,7 @@
     }
     function setMsg(html) { $('msg').innerHTML = html; }
     const bit = (r) => r[2] > 0.999 ? '0' : r[2] < -0.999 ? '1' : null;
+    const ketName = (r) => r[2] > 0.999 ? '|0⟩' : r[2] < -0.999 ? '|1⟩' : r[0] > 0.999 ? '|+⟩' : r[0] < -0.999 ? '|−⟩' : r[1] > 0.999 ? '|+i⟩' : r[1] < -0.999 ? '|−i⟩' : 'otra dirección';
 
     // ───────── Acciones
     function measure(which) {
@@ -232,13 +249,16 @@
         const e0 = [C(1), C(0)], e1 = [C(0), C(1)];
         const p0 = project(which, e0).p;
         const out = Math.random() < p0 ? 0 : 1;
-        const wasEntangled = entangled;
+        const wasEntangled = entangled, hadMeasured = measuredOnce; measuredOnce = true;
         collapse(which, out ? e1 : e0);
         entangled = false;
         refresh(); flash();
         const rO = K.blochFromRho(rho(1 - which)), bO = bit(rO);
-        if (wasEntangled) setMsg(`Medimos ${name}: sale <b class="big">${out}</b> (tenía un 50 %). ` +
-            `<b>Al instante</b>, ${other} pasa de 50 % / 50 % a <b class="big">${bO !== null ? bO : '—'}</b> con un 100 %, sin tocarlo.`);
+        if (wasEntangled && bO !== null) setMsg(`Medimos ${name}: sale <b class="big">${out}</b> (tenía un 50 %). ` +
+            `<b>Al instante</b>, ${other} pasa de 50 % / 50 % a <b class="big">${bO}</b> con un 100 %, sin tocarlo.`);
+        else if (wasEntangled) setMsg(`Medimos ${name}: sale <b class="big">${out}</b>. <b>Al instante</b>, ${other} cambia a <b class="big">${ketName(rO)}</b> (girado 90°): ` +
+            `su P(0) sigue en 50 %, pero su estado ya está definido. Medido en la base ± daría un resultado seguro.`);
+        else if (kind === 'indep' && !hadMeasured) setMsg(`Medimos ${name}: sale <b class="big">${out}</b>. ${other} <b>no cambia</b>: sin entrelazamiento, cada qubit va por su cuenta.`);
         else {
             const changed = Math.hypot(rO[0] - before[0], rO[1] - before[1], rO[2] - before[2]) > 1e-6;
             setMsg(`Medimos ${name}: sale <b class="big">${out}</b>. ${changed ? '' : `${other} <b>no cambia</b>: el par ya se midió y dejó de estar entrelazado.`} Pulsa <b>↺ Reiniciar simulación</b> para un par nuevo.`);
@@ -246,7 +266,7 @@
     }
     function dragCollapse(which, r) {
         // Cada arrastre usa un par recién preparado: «si al medir este qubit sale esta dirección…»
-        c = freshPair(); entangled = true;
+        c = freshPair(); measuredOnce = true;
         const a = K.anglesFromBloch(r);
         collapse(which, K.stateFromAngles(a.theta, a.phi));
         entangled = false;
@@ -254,14 +274,18 @@
         const name = which === 0 ? 'A' : 'B', other = which === 0 ? 'B' : 'A';
         const rS = K.blochFromRho(rho(which)), rO = K.blochFromRho(rho(1 - which));
         setMsg(`${name} medido en la dirección que señalas: P(0) = <b>${pct((1 + rS[2]) / 2)}</b>. ` +
-            `${other} apunta ${BELL[kind].rule === 'opuesto' ? 'al lado <b>contrario</b>' : 'en la <b>misma</b> dirección (reflejada)'}: P(0) = <b>${pct((1 + rO[2]) / 2)}</b>.`);
+            `${other} ${BELL[kind].rel}: P(0) = <b>${pct((1 + rO[2]) / 2)}</b>.`);
     }
     function reset() {
-        c = freshPair(); entangled = true;
+        c = freshPair(); entangled = isEntangled(); measuredOnce = false;
         refresh();
         katex.render(BELL[kind].tex, $('eq'), { displayMode: true, throwOnError: false });
-        setMsg(`Par entrelazado listo. Ninguno tiene valor todavía (50 % / 50 %). <b>Mide A o B</b>, o haz clic sobre una esfera.`);
+        document.querySelectorAll('[data-kind]').forEach((b) => { b.classList.toggle('on', b.dataset.kind === kind); b.setAttribute('aria-checked', b.dataset.kind === kind); });
+        $('state').value = kind;
+        setMsg(entangled ? `Par entrelazado listo. Ninguno tiene valor todavía (50 % / 50 %). <b>Mide A o B</b>, o haz clic sobre una esfera.`
+            : `Dos qubits <b>independientes</b>, cada uno en |+⟩ (50 % / 50 %). Mide uno y fíjate en si el otro cambia.`);
     }
+    document.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => { kind = b.dataset.kind; reset(); $('tally').innerHTML = ''; }));
     $('measA').onclick = () => measure(0);
     $('measB').onclick = () => measure(1);
     $('reset').onclick = reset;
@@ -272,7 +296,12 @@
         for (let k = 0; k < 100; k++) { const u = Math.random(); let acc = 0, idx = 0; for (; idx < 3; idx++) { acc += P[idx]; if (u < acc) break; } n[`${idx >> 1},${idx & 1}`]++; }
         const same = n['0,0'] + n['1,1'];
         $('tally').innerHTML = `<table><tr><td>A = 0, B = 0</td><td>${n['0,0']}</td></tr><tr><td>A = 0, B = 1</td><td>${n['0,1']}</td></tr><tr><td>A = 1, B = 0</td><td>${n['1,0']}</td></tr><tr><td>A = 1, B = 1</td><td>${n['1,1']}</td></tr></table>
-            <p class="small">A sale 0 unas ${n['0,0'] + n['0,1']} veces: <b>al azar</b>. Pero ${kind === 'psi-' ? `A y B coinciden <b>${same}</b> veces: <b>siempre son opuestos</b>` : `A y B son distintos <b>${100 - same}</b> veces: <b>siempre coinciden</b>`}.</p>`;
+            <p class="small">A sale 0 unas ${n['0,0'] + n['0,1']} veces: <b>al azar</b>. ${({
+                same: `Pero A y B son distintos <b>${100 - same}</b> veces: <b>siempre coinciden</b>.`,
+                opp: `Pero A y B coinciden <b>${same}</b> veces: <b>siempre son opuestos</b>.`,
+                perp: `A y B coinciden unas ${same} veces (≈ 50 %): en 0/1 parecen independientes. La correlación está entre el 0/1 de A y el ± de B.`,
+                indep: `A y B coinciden unas ${same} veces (≈ 50 %): <b>no hay correlación</b>, son independientes.`,
+            })[BELL[kind].tally]}</p>`;
     };
 
     // Clic / arrastre sobre una esfera → medir ese qubit en esa dirección
