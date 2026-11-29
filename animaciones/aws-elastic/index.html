@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Elastic Containers - Visualización Educativa</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #232f3e;
+            margin-bottom: 30px;
+        }
+        
+        .dashboard {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+        
+        .control-panel {
+            background-color: #fff;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .control-panel h2 {
+            margin-top: 0;
+            color: #232f3e;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            background-color: #ff9900;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        
+        button:hover {
+            background-color: #ec7211;
+        }
+        
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        
+        .visualization {
+            background-color: #fff;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            position: relative;
+            height: 600px;
+            overflow: hidden;
+        }
+        
+        .aws-cloud {
+            position: absolute;
+            top: 20px;
+            left: 200px;
+            right: 20px;
+            bottom: 20px;
+            background-color: #232f3e;
+            border-radius: 16px;
+            padding: 20px;
+            color: white;
+        }
+        
+        .vpc {
+            position: absolute;
+            top: 70px;
+            left: 40px;
+            right: 40px;
+            bottom: 40px;
+            background-color: #143642;
+            border-radius: 12px;
+            padding: 15px;
+            border: 2px dashed #ff9900;
+        }
+        
+        .vpc-label {
+            position: absolute;
+            top: -10px;
+            left: 20px;
+            background-color: #ff9900;
+            color: #232f3e;
+            padding: 2px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .cloud-label {
+            position: absolute;
+            top: -10px;
+            left: 20px;
+            background-color: #ffffff;
+            color: #232f3e;
+            padding: 2px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .physical-servers {
+            display: flex;
+            justify-content: space-around;
+            height: calc(100% - 100px);
+            padding-top: 20px;
+        }
+        
+        .server {
+            width: 200px;
+            height: 360px;
+            background-color: #37515f;
+            border-radius: 8px;
+            border: 1px solid #4e6b79;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .server-label {
+            background-color: #4e6b79;
+            color: white;
+            text-align: center;
+            padding: 5px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .server-hardware {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 50px;
+            background-color: #1f3340;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+            color: #bbbbbb;
+        }
+        
+        .container-area {
+            flex: 1;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+        }
+        
+        .container-box {
+            background-color: #ff9900;
+            border-radius: 6px;
+            padding: 8px;
+            color: #232f3e;
+            font-weight: bold;
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: pulse 2s infinite;
+            position: relative;
+            min-height: 50px;
+        }
+        
+        .container-box.running::before {
+            content: "";
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 8px;
+            height: 8px;
+            background-color: #00c853;
+            border-radius: 50%;
+        }
+        
+        .container-box.stopped::before {
+            content: "";
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 8px;
+            height: 8px;
+            background-color: #d50000;
+            border-radius: 50%;
+        }
+        
+        .local-pc {
+            position: absolute;
+            top: 250px;
+            left: 20px;
+            width: 150px;
+            height: 130px;
+            background-color: #f5f5f5;
+            border-radius: 8px;
+            border: 2px solid #232f3e;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .pc-label {
+            background-color: #232f3e;
+            color: white;
+            text-align: center;
+            padding: 5px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .pc-screen {
+            flex: 1;
+            background-color: #263238;
+            margin: 10px;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .pc-console {
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            right: 5px;
+            bottom: 5px;
+            font-family: monospace;
+            font-size: 9px;
+            color: #00ff00;
+            overflow: hidden;
+            padding: 2px;
+        }
+        
+        .connection-line {
+            position: absolute;
+            background-color: #ff9900;
+            height: 2px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 153, 0, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 153, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 153, 0, 0); }
+        }
+        
+        .data-packet {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background-color: #ff9900;
+            border-radius: 50%;
+            display: none;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            pointer-events: none;
+            max-width: 200px;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .info-section {
+            background-color: #fff;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .info-section h2 {
+            margin-top: 0;
+            color: #232f3e;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        
+        .info-item {
+            margin-bottom: 15px;
+        }
+        
+        .info-item h3 {
+            color: #ff9900;
+            margin-bottom: 5px;
+        }
+        
+        .highlight {
+            color: #ff9900;
+            font-weight: bold;
+        }
+        
+        /* Elementos interactivos */
+        .interactive {
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .interactive:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Visualización de Contenedores Elastic en AWS</h1>
+        
+        <div class="dashboard">
+            <div class="control-panel">
+                <h2>Panel de Control</h2>
+                <div class="button-group">
+                    <button id="btnDeploy">Desplegar Contenedor</button>
+                    <button id="btnConnect">Conectar a Contenedor</button>
+                    <button id="btnStop" disabled>Detener Contenedor</button>
+                    <button id="btnStart" disabled>Iniciar Contenedor</button>
+                    <button id="btnTerminate" disabled>Terminar Contenedor</button>
+                </div>
+                <div class="button-group">
+                    <button id="btnExplain">Explicar Componentes</button>
+                    <button id="btnReset">Reiniciar Simulación</button>
+                </div>
+            </div>
+            
+            <div class="visualization">
+                <div class="local-pc interactive" data-tooltip="PC local desde donde administras tus recursos en AWS">
+                    <div class="pc-label">PC Local</div>
+                    <div class="pc-screen">
+                        <div class="pc-console" id="console">
+                            > AWS CLI iniciado...<br>
+                            > Esperando comandos...
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="connection-line" id="mainConnection"></div>
+                <div class="data-packet" id="packet1"></div>
+                <div class="data-packet" id="packet2"></div>
+                
+                <div class="aws-cloud interactive" data-tooltip="Nube de AWS que contiene toda la infraestructura">
+                    <div class="cloud-label">AWS Cloud</div>
+                    
+                    <div class="vpc interactive" data-tooltip="Virtual Private Cloud (VPC): red virtual privada donde se ejecutan tus recursos">
+                        <div class="vpc-label">VPC</div>
+                        
+                        <div class="physical-servers">
+                            <div class="server interactive" data-tooltip="Servidor físico 1 en un centro de datos de AWS" id="server1">
+                                <div class="server-label">Servidor Físico #1</div>
+                                <div class="container-area" id="containerArea1">
+                                    <!-- Los contenedores se añadirán aquí dinámicamente -->
+                                </div>
+                                <div class="server-hardware">CPU • RAM • Almacenamiento</div>
+                            </div>
+                            
+                            <div class="server interactive" data-tooltip="Servidor físico 2 en un centro de datos de AWS" id="server2">
+                                <div class="server-label">Servidor Físico #2</div>
+                                <div class="container-area" id="containerArea2">
+                                    <!-- Los contenedores se añadirán aquí dinámicamente -->
+                                </div>
+                                <div class="server-hardware">CPU • RAM • Almacenamiento</div>
+                            </div>
+                            
+                            <div class="server interactive" data-tooltip="Servidor físico 3 en un centro de datos de AWS" id="server3">
+                                <div class="server-label">Servidor Físico #3</div>
+                                <div class="container-area" id="containerArea3">
+                                    <!-- Los contenedores se añadirán aquí dinámicamente -->
+                                </div>
+                                <div class="server-hardware">CPU • RAM • Almacenamiento</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="tooltip" id="tooltip"></div>
+            </div>
+            
+            <div class="info-section">
+                <h2>¿Qué estás viendo?</h2>
+                
+                <div class="info-item">
+                    <h3>Nube de AWS</h3>
+                    <p>Representa la infraestructura global de Amazon Web Services, donde se encuentran físicamente los servidores en centros de datos distribuidos geográficamente.</p>
+                </div>
+                
+                <div class="info-item">
+                    <h3>VPC (Virtual Private Cloud)</h3>
+                    <p>Una red virtual aislada lógicamente en la nube de AWS. Dentro de esta VPC ejecutas tus recursos como contenedores, instancias EC2, etc. La VPC te permite definir tu espacio de direcciones IP, subredes, tablas de enrutamiento y gateways.</p>
+                </div>
+                
+                <div class="info-item">
+                    <h3>Servidores Físicos</h3>
+                    <p>Representan el hardware real que existe en los centros de datos de AWS. Estos servidores físicos ejecutan múltiples contenedores de diferentes clientes, pero cada uno está aislado y seguro. AWS se encarga de gestionar y mantener este hardware.</p>
+                </div>
+                
+                <div class="info-item">
+                    <h3>Contenedores Elastic</h3>
+                    <p>Los <span class="highlight">contenedores</span> son unidades de software estandarizadas que empaquetan código y dependencias para que la aplicación se ejecute de manera rápida y confiable en cualquier entorno. AWS Elastic Container Service (ECS) o Elastic Kubernetes Service (EKS) te permiten ejecutar estos contenedores sin preocuparte por la infraestructura subyacente.</p>
+                </div>
+                
+                <div class="info-item">
+                    <h3>PC Local</h3>
+                    <p>Tu equipo desde donde te conectas y administras tus recursos en AWS. Puedes usar herramientas como AWS CLI, AWS Console o SDKs para interactuar con tus contenedores y otros servicios.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Variables globales
+        let containers = [];
+        let containerCounter = 0;
+        let selectedContainer = null;
+        
+        // Referencias a elementos del DOM
+        const btnDeploy = document.getElementById('btnDeploy');
+        const btnConnect = document.getElementById('btnConnect');
+        const btnStop = document.getElementById('btnStop');
+        const btnStart = document.getElementById('btnStart');
+        const btnTerminate = document.getElementById('btnTerminate');
+        const btnExplain = document.getElementById('btnExplain');
+        const btnReset = document.getElementById('btnReset');
+        const consoleOutput = document.getElementById('console');
+        const mainConnection = document.getElementById('mainConnection');
+        const packet1 = document.getElementById('packet1');
+        const packet2 = document.getElementById('packet2');
+        const tooltip = document.getElementById('tooltip');
+        
+        // Contenedores de servidores
+        const containerAreas = [
+            document.getElementById('containerArea1'),
+            document.getElementById('containerArea2'),
+            document.getElementById('containerArea3')
+        ];
+        
+        // Añadir eventos a los botones
+        btnDeploy.addEventListener('click', deployContainer);
+        btnConnect.addEventListener('click', connectToContainer);
+        btnStop.addEventListener('click', stopContainer);
+        btnStart.addEventListener('click', startContainer);
+        btnTerminate.addEventListener('click', terminateContainer);
+        btnExplain.addEventListener('click', explainComponents);
+        btnReset.addEventListener('click', resetSimulation);
+        
+        // Añadir tooltips a elementos interactivos
+        document.querySelectorAll('.interactive').forEach(element => {
+            element.addEventListener('mouseenter', showTooltip);
+            element.addEventListener('mouseleave', hideTooltip);
+        });
+        
+        // Función para desplegar un nuevo contenedor
+        function deployContainer() {
+            containerCounter++;
+            
+            // Elegir un servidor aleatoriamente
+            const serverIndex = Math.floor(Math.random() * 3);
+            const containerId = `container-${containerCounter}`;
+            
+            // Crear el elemento del contenedor
+            const containerElement = document.createElement('div');
+            containerElement.className = 'container-box running interactive';
+            containerElement.id = containerId;
+            containerElement.dataset.tooltip = `Contenedor #${containerCounter}: Aplicación en ejecución`;
+            containerElement.innerHTML = `
+                <span>Contenedor #${containerCounter}</span>
+                <small>App v1.0</small>
+            `;
+            
+            // Añadir evento para seleccionar el contenedor
+            containerElement.addEventListener('click', () => selectContainer(containerId));
+            
+            // Añadir tooltip
+            containerElement.addEventListener('mouseenter', showTooltip);
+            containerElement.addEventListener('mouseleave', hideTooltip);
+            
+            // Añadir al servidor elegido
+            containerAreas[serverIndex].appendChild(containerElement);
+            
+            // Guardar información del contenedor
+            containers.push({
+                id: containerId,
+                serverId: serverIndex,
+                status: 'running'
+            });
+            
+            // Animar el despliegue con paquetes de datos
+            animateDeployment();
+            
+            // Actualizar la consola
+            updateConsole(`> aws ecs run-task --cluster=demo-cluster --task-definition=app:1.0<br>> Desplegando contenedor #${containerCounter}...<br>> Contenedor desplegado con éxito.`);
+        }
+        
+        // Función para conectar a un contenedor
+        function connectToContainer() {
+            if (!selectedContainer) {
+                updateConsole('> Error: Ningún contenedor seleccionado.');
+                return;
+            }
+            
+            const container = containers.find(c => c.id === selectedContainer);
+            
+            if (container.status !== 'running') {
+                updateConsole('> Error: El contenedor no está en ejecución.');
+                return;
+            }
+            
+            // Mostrar la conexión
+            showConnection(container.serverId);
+            
+            // Animar los paquetes de datos
+            animatePackets(container.serverId);
+            
+            // Actualizar la consola
+            updateConsole(`> aws ecs execute-command --cluster=demo-cluster --task=${selectedContainer.split('-')[1]}<br>> Conectando al contenedor #${selectedContainer.split('-')[1]}...<br>> Conexión establecida.<br>> # Bienvenido al contenedor!`);
+        }
+        
+        // Función para detener un contenedor
+        function stopContainer() {
+            if (!selectedContainer) {
+                updateConsole('> Error: Ningún contenedor seleccionado.');
+                return;
+            }
+            
+            const containerIndex = containers.findIndex(c => c.id === selectedContainer);
+            
+            if (containers[containerIndex].status !== 'running') {
+                updateConsole('> Error: El contenedor ya está detenido.');
+                return;
+            }
+            
+            // Actualizar el estado del contenedor
+            containers[containerIndex].status = 'stopped';
+            
+            // Actualizar la apariencia visual
+            const containerElement = document.getElementById(selectedContainer);
+            containerElement.classList.remove('running');
+            containerElement.classList.add('stopped');
+            
+            // Actualizar tooltip
+            containerElement.dataset.tooltip = `Contenedor #${selectedContainer.split('-')[1]}: Aplicación detenida`;
+            
+            // Animar la acción
+            showConnection(containers[containerIndex].serverId);
+            
+            // Actualizar la consola
+            updateConsole(`> aws ecs stop-task --cluster=demo-cluster --task=${selectedContainer.split('-')[1]}<br>> Deteniendo contenedor #${selectedContainer.split('-')[1]}...<br>> Contenedor detenido.`);
+            
+            // Actualizar botones
+            btnStop.disabled = true;
+            btnStart.disabled = false;
+        }
+        
+        // Función para iniciar un contenedor
+        function startContainer() {
+            if (!selectedContainer) {
+                updateConsole('> Error: Ningún contenedor seleccionado.');
+                return;
+            }
+            
+            const containerIndex = containers.findIndex(c => c.id === selectedContainer);
+            
+            if (containers[containerIndex].status !== 'stopped') {
+                updateConsole('> Error: El contenedor ya está en ejecución.');
+                return;
+            }
+            
+            // Actualizar el estado del contenedor
+            containers[containerIndex].status = 'running';
+            
+            // Actualizar la apariencia visual
+            const containerElement = document.getElementById(selectedContainer);
+            containerElement.classList.remove('stopped');
+            containerElement.classList.add('running');
+            
+            // Actualizar tooltip
+            containerElement.dataset.tooltip = `Contenedor #${selectedContainer.split('-')[1]}: Aplicación en ejecución`;
+            
+            // Animar la acción
+            showConnection(containers[containerIndex].serverId);
+            
+            // Actualizar la consola
+            updateConsole(`> aws ecs start-task --cluster=demo-cluster --task=${selectedContainer.split('-')[1]}<br>> Iniciando contenedor #${selectedContainer.split('-')[1]}...<br>> Contenedor iniciado.`);
+            
+            // Actualizar botones
+            btnStop.disabled = false;
+            btnStart.disabled = true;
+        }
+        
+        // Función para terminar un contenedor
+        function terminateContainer() {
+            if (!selectedContainer) {
+                updateConsole('> Error: Ningún contenedor seleccionado.');
+                return;
+            }
+            
+            const containerIndex = containers.findIndex(c => c.id === selectedContainer);
+            const containerElement = document.getElementById(selectedContainer);
+            const serverId = containers[containerIndex].serverId;
+            
+            // Animar la acción
+            showConnection(serverId);
+            
+            // Actualizar la consola
+            updateConsole(`> aws ecs delete-task --cluster=demo-cluster --task=${selectedContainer.split('-')[1]}<br>> Terminando contenedor #${selectedContainer.split('-')[1]}...<br>> Contenedor terminado.`);
+            
+            // Eliminar el contenedor visual
+            containerElement.classList.add('stopped');
+            
+            setTimeout(() => {
+                containerElement.remove();
+                
+                // Eliminar de la lista de contenedores
+                containers.splice(containerIndex, 1);
+                
+                // Reiniciar la selección
+                selectedContainer = null;
+                
+                // Actualizar botones
+                btnStop.disabled = true;
+                btnStart.disabled = true;
+                btnTerminate.disabled = true;
+            }, 1000);
+        }
+        
+        // Función para seleccionar un contenedor
+        function selectContainer(containerId) {
+            // Deseleccionar el contenedor anterior si existe
+            if (selectedContainer) {
+                document.getElementById(selectedContainer).style.border = 'none';
+            }
+            
+            // Seleccionar el nuevo contenedor
+            selectedContainer = containerId;
+            document.getElementById(selectedContainer).style.border = '2px solid white';
+            
+            // Actualizar la consola
+            const containerNum = selectedContainer.split('-')[1];
+            updateConsole(`> Contenedor #${containerNum} seleccionado.`);
+            
+            // Habilitar botones según el estado del contenedor
+            const container = containers.find(c => c.id === selectedContainer);
+            btnTerminate.disabled = false;
+            
+            if (container.status === 'running') {
+                btnStop.disabled = false;
+                btnStart.disabled = true;
+            } else {
+                btnStop.disabled = true;
+                btnStart.disabled = false;
+            }
+        }
+        
+        // Función para actualizar la consola
+        function updateConsole(text) {
+            consoleOutput.innerHTML = text;
+        }
+        
+        // Función para mostrar la conexión entre PC y servidor
+        function showConnection(serverIndex) {
+            // Obtener posiciones
+            const pc = document.querySelector('.local-pc');
+            const server = document.querySelectorAll('.server')[serverIndex];
+            
+            const pcRect = pc.getBoundingClientRect();
+            const serverRect = server.getBoundingClientRect();
+            const vizRect = document.querySelector('.visualization').getBoundingClientRect();
+            
+            // Calcular posición y longitud de la línea
+            const startX = pcRect.right - vizRect.left;
+            const startY = pcRect.top - vizRect.top + pcRect.height / 2;
+            const endX = serverRect.left - vizRect.left;
+            const endY = serverRect.top - vizRect.top + 100;
+            
+            // Calcular ángulo
+            const angle = Math.atan2(endY - startY, endX - startX) * 180 / Math.PI;
+            const length = Math.sqrt(Math.pow(endX - startX, 2) + Math.pow(endY - startY, 2));
+            
+            // Aplicar estilos
+            mainConnection.style.width = `${length}px`;
+            mainConnection.style.left = `${startX}px`;
+            mainConnection.style.top = `${startY}px`;
+            mainConnection.style.transform = `rotate(${angle}deg)`;
+            mainConnection.style.transformOrigin = '0 0';
+            mainConnection.style.opacity = '1';
+            
+            // Ocultar después de 2 segundos
+            setTimeout(() => {
+                mainConnection.style.opacity = '0';
+            }, 2000);
+        }
+        
+        // Función para animar paquetes de datos
+        function animatePackets(serverIndex) {
+            // Obtener posiciones
+            const pc = document.querySelector('.local-pc');
+            const server = document.querySelectorAll('.server')[serverIndex];
+            
+            const pcRect = pc.getBoundingClientRect();
+            const serverRect = server.getBoundingClientRect();
+            const vizRect = document.querySelector('.visualization').getBoundingClientRect();
+            
+            // Calcular posiciones
+            const startX = pcRect.right - vizRect.left;
+            const startY = pcRect.top - vizRect.top + pcRect.height / 2;
+            const endX = serverRect.left - vizRect.left;
+            const endY = serverRect.top - vizRect.top + 100;
+            
+            // Configurar paquetes
+            packet1.style.display = 'block';
+            packet1.style.left = `${startX}px`;
+            packet1.style.top = `${startY}px`;
+            
+            packet2.style.display = 'block';
+            packet2.style.left = `${endX}px`;
+            packet2.style.top = `${endY}px`;
+            
+            // Animar paquete 1 (PC -> Servidor)
+            setTimeout(() => {
+                packet1.style.transition = 'left 1s, top 1s';
+                packet1.style.left = `${endX}px`;
+                packet1.style.top = `${endY}px`;
+            }, 100);
+            
+            // Animar paquete 2 (Servidor -> PC)
+            setTimeout(() => {
+                packet2.style.transition = 'left 1s, top 1s';
+                packet2.style.left = `${startX}px`;
+                packet2.style.top = `${startY}px`;
+            }, 1200);
+            
+            // Ocultar paquetes
+            setTimeout(() => {
+                packet1.style.display = 'none';
+                packet2.style.display = 'none';
+                packet1.style.transition = '';
+                packet2.style.transition = '';
+            }, 2500);
+        }
+        
+        // Función para animar el despliegue
+        function animateDeployment() {
+            showConnection(Math.floor(Math.random() * 3));
+            
+            setTimeout(() => {
+                showConnection(Math.floor(Math.random() * 3));
+            }, 500);
+        }
+        
+        // Función para mostrar tooltips
+        function showTooltip(event) {
+            const tooltipText = this.dataset.tooltip;
+            if (!tooltipText) return;
+            
+            tooltip.textContent = tooltipText;
+            tooltip.style.display = 'block';
+            
+            const rect = this.getBoundingClientRect();
+            const vizRect = document.querySelector('.visualization').getBoundingClientRect();
+            
+            tooltip.style.left = `${rect.left - vizRect.left + rect.width / 2 - tooltip.offsetWidth / 2}px`;
+            tooltip.style.top = `${rect.top - vizRect.top - tooltip.offsetHeight - 10}px`;
+        }
+        
+        // Función para ocultar tooltips
+        function hideTooltip() {
+            tooltip.style.display = 'none';
+        }
+        
+        // Función para explicar componentes
+        function explainComponents() {
+            // Mostrar tooltip de cada componente secuencialmente
+            const elements = [
+                document.querySelector('.local-pc'),
+                document.querySelector('.aws-cloud'),
+                document.querySelector('.vpc'),
+                document.querySelector('.server')
+            ];
+            
+            let delay = 0;
+            elements.forEach(element => {
+                setTimeout(() => {
+                    const event = new MouseEvent('mouseenter');
+                    element.dispatchEvent(event);
+                    
+                    setTimeout(() => {
+                        const event = new MouseEvent('mouseleave');
+                        element.dispatchEvent(event);
+                    }, 2000);
+                }, delay);
+                delay += 2500;
+            });
+            
+            // Mostrar mensaje en la consola
+            updateConsole("> Explicación iniciada...<br>> Observe los diferentes componentes de la arquitectura.");
+        }
+        
+        // Función para reiniciar la simulación
+        function resetSimulation() {
+            // Eliminar todos los contenedores
+            containers.forEach(container => {
+                const element = document.getElementById(container.id);
+                if (element) element.remove();
+            });
+            
+            // Reiniciar variables
+            containers = [];
+            containerCounter = 0;
+            selectedContainer = null;
+            
+            // Restablecer botones
+            btnStop.disabled = true;
+            btnStart.disabled = true;
+            btnTerminate.disabled = true;
+            
+            // Ocultar conexiones
+            mainConnection.style.opacity = '0';
+            packet1.style.display = 'none';
+            packet2.style.display = 'none';
+            
+            // Reiniciar consola
+            updateConsole("> AWS CLI iniciado...<br>> Simulación reiniciada.<br>> Esperando comandos...");
+        }
+    </script>
+</body>
+</html>

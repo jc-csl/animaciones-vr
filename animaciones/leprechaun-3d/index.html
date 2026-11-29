@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escenario 3D - Meta Quest 2</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 5px 0;
+            pointer-events: none;
+        }
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-family: Arial, sans-serif;
+            font-size: 18px;
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 20px 30px;
+            border-radius: 10px;
+            z-index: 100;
+        }
+        #loading .progress {
+            margin-top: 10px;
+            width: 100%;
+            background-color: #333;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        #loading .progress-bar {
+            height: 10px;
+            background-color: #4CAF50;
+            width: 0%;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">Escenario 3D</div>
+    <div id="loading">
+        <div>Cargando escenario y modelo...</div>
+        <div class="progress">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+    </div>
+
+    <!-- Three.js desde jsDelivr (skypack bloqueaba GLTFLoader por CORS y la página quedaba en negro) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module">
+        // Importar bibliotecas Three.js
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { VRButton } from 'three/addons/webxr/VRButton.js';
+        import { loadSkyboxGLB, createGradientSky, updateSkyFollow, setupVRDolly, isFileProtocol, FILE_PROTOCOL_HELP } from '../../shared/vr-utils.js';
+
+        // CONSTANTES
+        // Ruta del modelo principal - Leprechaun
+        const MODEL_PATH = '../../modelos/personajes/leprechaun2.glb';
+        // Escenario de fondo (skybox local; las texturas de threejs.org ya no existen -> 404)
+        const SKYBOX_PATH = '../../modelos/skyboxes/XR_Arnasa_Skybox.glb';
+        // Con Three.js r155+ las luces usan unidades físicas: escalamos para conservar el aspecto original
+        const L = Math.PI;
+        
+        // Variables principales
+        let camera, scene, renderer, controls;
+        let light, ambientLight;
+        let leprechaun; // Referencia al modelo principal
+        let clock = new THREE.Clock();
+        let skybox; // Fondo del escenario
+
+        // Iniciar todo
+        init();
+        animate();
+
+        // Función principal de inicialización
+        function init() {
+            // Crear escena
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a1a);
+            scene.fog = new THREE.Fog(0x0a0a1a, 12, 45); // el skybox ignora la niebla
+            
+            // Configurar cámara
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+            camera.position.set(0, 1.6, 3);
+            
+            // Iluminación
+            setupLights();
+            
+            // Renderizador
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            
+            // WebXR (Meta Quest): VRButton ya indica si el navegador no lo soporta o si falta HTTPS
+            renderer.xr.enabled = true;
+            document.body.appendChild(VRButton.createButton(renderer));
+            if (!window.isSecureContext) {
+                document.getElementById('info').innerHTML = "Para habilitar VR, usa HTTPS (GitHub Pages) o localhost";
+            }
+            
+            document.body.appendChild(renderer.domElement);
+            
+            // Controles de órbita para navegación no-VR
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.target.set(0, 1, 0);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.update();
+            setupVRDolly(renderer, scene, camera, controls);
+            
+            // Crear suelo y entorno
+            createEnvironment();
+            
+            // Cargar el modelo principal (Leprechaun)
+            loadMainModel();
+            
+            // Crear objetos decorativos
+            createDecorations();
+            
+            // Evento de redimensionamiento
+            window.addEventListener('resize', onWindowResize);
+        }
+        
+        // Configuración de luces
+        function setupLights() {
+            // Luz ambiente
+            ambientLight = new THREE.AmbientLight(0x444444, 0.5 * L);
+            scene.add(ambientLight);
+            
+            // Luz direccional principal (con sombras)
+            light = new THREE.DirectionalLight(0xffffff, 1 * L);
+            light.position.set(5, 10, 7);
+            light.castShadow = true;
+            light.shadow.mapSize.width = 1024;
+            light.shadow.mapSize.height = 1024;
+            light.shadow.camera.near = 0.5;
+            light.shadow.camera.far = 20;
+            light.shadow.camera.left = -8;
+            light.shadow.camera.right = 8;
+            light.shadow.camera.top = 8;
+            light.shadow.camera.bottom = -8;
+            scene.add(light);
+            
+            // Luz de relleno
+            const fillLight = new THREE.DirectionalLight(0x8888ff, 0.5 * L);
+            fillLight.position.set(-5, 5, -5);
+            scene.add(fillLight);
+            
+            // Luz de acento
+            const accentLight = new THREE.PointLight(0xff8800, 0.8 * L, 10, 1);
+            accentLight.position.set(2, 2, 2);
+            scene.add(accentLight);
+        }
+        
+        // Crear elementos del entorno
+        function createEnvironment() {
+            // Suelo
+            const floorGeometry = new THREE.PlaneGeometry(20, 20);
+            const floorMaterial = new THREE.MeshStandardMaterial({
+                color: 0x222233,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+            
+            // Grid helper
+            const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x333333);
+            gridHelper.position.y = 0.01;
+            scene.add(gridHelper);
+            
+            // Plataforma para el modelo principal
+            const platformGeometry = new THREE.CylinderGeometry(0.7, 1, 0.3, 16);
+            const platformMaterial = new THREE.MeshStandardMaterial({
+                color: 0x336699,
+                roughness: 0.6,
+                metalness: 0.3
+            });
+            const platform = new THREE.Mesh(platformGeometry, platformMaterial);
+            platform.position.set(0, 0.15, 0);
+            platform.receiveShadow = true;
+            platform.castShadow = true;
+            scene.add(platform);
+            
+            // Columnas decorativas
+            createColumns();
+            
+            // Skybox
+            createSkybox();
+        }
+        
+        // Crear columnas alrededor del escenario
+        function createColumns() {
+            const columnPositions = [
+                [-5, 0, -5], [5, 0, -5],
+                [-5, 0, 5], [5, 0, 5],
+                [-8, 0, 0], [8, 0, 0],
+                [0, 0, -8], [0, 0, 8]
+            ];
+            
+            columnPositions.forEach((pos, index) => {
+                // Base de la columna
+                const baseGeometry = new THREE.CylinderGeometry(0.4, 0.5, 0.2, 8);
+                const baseMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x333344,
+                    roughness: 0.8,
+                    metalness: 0.2
+                });
+                const base = new THREE.Mesh(baseGeometry, baseMaterial);
+                base.position.set(pos[0], pos[1] + 0.1, pos[2]);
+                base.castShadow = true;
+                base.receiveShadow = true;
+                scene.add(base);
+                
+                // Cuerpo de la columna
+                const columnGeometry = new THREE.CylinderGeometry(0.2, 0.2, 3, 8);
+                const columnMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x667788,
+                    roughness: 0.6,
+                    metalness: 0.3
+                });
+                const column = new THREE.Mesh(columnGeometry, columnMaterial);
+                column.position.set(pos[0], pos[1] + 1.6, pos[2]);
+                column.castShadow = true;
+                column.receiveShadow = true;
+                scene.add(column);
+                
+                // Capitel de la columna
+                const capitolGeometry = new THREE.CylinderGeometry(0.3, 0.2, 0.2, 8);
+                const capitolMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x333344,
+                    roughness: 0.8,
+                    metalness: 0.2
+                });
+                const capitol = new THREE.Mesh(capitolGeometry, capitolMaterial);
+                capitol.position.set(pos[0], pos[1] + 3.2, pos[2]);
+                capitol.castShadow = true;
+                capitol.receiveShadow = true;
+                scene.add(capitol);
+                
+                // Esfera decorativa encima
+                const sphereGeometry = new THREE.SphereGeometry(0.2, 16, 16);
+                const color = new THREE.Color().setHSL(index / 8, 0.8, 0.5);
+                const sphereMaterial = new THREE.MeshStandardMaterial({
+                    color: color,
+                    roughness: 0.4,
+                    metalness: 0.6,
+                    emissive: color,
+                    emissiveIntensity: 0.2
+                });
+                const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
+                sphere.position.set(pos[0], pos[1] + 3.5, pos[2]);
+                sphere.castShadow = true;
+                scene.add(sphere);
+                
+                // Luz puntual sobre cada columna
+                const pointLight = new THREE.PointLight(color, 0.7 * L, 5, 1);
+                pointLight.position.set(pos[0], pos[1] + 3.5, pos[2]);
+                scene.add(pointLight);
+            });
+        }
+        
+        // Crear skybox: escenario de fondo cargado desde un GLB local.
+        // Si no se puede cargar, se usa un cielo degradado procedural.
+        function createSkybox() {
+            loadSkyboxGLB(SKYBOX_PATH)
+                .then((sky) => { skybox = sky; scene.add(sky); console.log('Skybox cargado'); })
+                .catch((err) => {
+                    console.warn('No se pudo cargar el skybox, usando cielo procedural:', err);
+                    skybox = createGradientSky();
+                    scene.add(skybox);
+                });
+        }
+        
+        // Cargar el modelo principal (Leprechaun)
+        function loadMainModel() {
+            const loadingManager = new THREE.LoadingManager();
+            const progressBar = document.getElementById('progress-bar');
+            const loadingElement = document.getElementById('loading');
+            
+            loadingManager.onProgress = (url, loaded, total) => {
+                const progress = (loaded / total) * 100;
+                progressBar.style.width = progress + '%';
+            };
+            
+            loadingManager.onLoad = () => {
+                loadingElement.style.display = 'none';
+            };
+            
+            const loader = new GLTFLoader(loadingManager);
+            
+            loader.load(
+                MODEL_PATH,
+                (gltf) => {
+                    leprechaun = gltf.scene;
+                    
+                    // Calcular bounding box del modelo
+                    const bbox = new THREE.Box3().setFromObject(leprechaun);
+                    const size = new THREE.Vector3();
+                    bbox.getSize(size);
+                    const maxDimension = Math.max(size.x, size.y, size.z);
+                    
+                    // Escalar el modelo para que tenga aproximadamente 1.5 unidades de altura
+                    const scale = 1.5 / maxDimension;
+                    leprechaun.scale.set(scale, scale, scale);
+                    
+                    // POSICIÓN CORREGIDA: elevar el modelo sobre el pedestal
+                    leprechaun.position.set(0, 1.0, 0); // Valor ajustado a 1.0
+                    
+                    // Configurar sombras
+                    leprechaun.traverse((child) => {
+                        if (child.isMesh) {
+                            child.castShadow = true;
+                            child.receiveShadow = true;
+                        }
+                    });
+                    
+                    // Añadir a la escena
+                    scene.add(leprechaun);
+                    
+                    console.log('Modelo cargado correctamente');
+                },
+                (xhr) => {
+                    const percentComplete = (xhr.loaded / xhr.total) * 100;
+                    console.log('Modelo: ' + percentComplete.toFixed(1) + '% cargado');
+                },
+                (error) => {
+                    console.error('Error al cargar el modelo:', error);
+                    if (isFileProtocol()) {
+                        const info = document.getElementById('info');
+                        info.style.pointerEvents = 'auto';
+                        info.innerHTML = FILE_PROTOCOL_HELP;
+                    }
+                    // Mostrar modelo de respaldo si hay error
+                    createFallbackModel();
+                }
+            );
+        }
+        
+        // Crear modelo de respaldo en caso de error al cargar el principal
+        function createFallbackModel() {
+            const geometry = new THREE.TorusKnotGeometry(0.5, 0.2, 100, 16);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x88ff88,
+                roughness: 0.5,
+                metalness: 0.7
+            });
+            leprechaun = new THREE.Mesh(geometry, material);
+            leprechaun.position.set(0, 1, 0); // Posición elevada
+            leprechaun.castShadow = true;
+            leprechaun.receiveShadow = true;
+            
+            scene.add(leprechaun);
+            
+            // Ocultar pantalla de carga
+            document.getElementById('loading').style.display = 'none';
+        }
+        
+        // Crear objetos decorativos
+        function createDecorations() {
+            // Crear objetos geométricos básicos alrededor
+            const geometries = [
+                new THREE.BoxGeometry(0.5, 0.5, 0.5),
+                new THREE.SphereGeometry(0.3, 32, 16),
+                new THREE.ConeGeometry(0.3, 0.6, 32),
+                new THREE.TorusGeometry(0.3, 0.1, 16, 32),
+                new THREE.DodecahedronGeometry(0.4),
+                new THREE.OctahedronGeometry(0.4)
+            ];
+            
+            // Crear 6 objetos en círculo
+            for (let i = 0; i < 6; i++) {
+                const angle = (i / 6) * Math.PI * 2;
+                const radius = 3;
+                
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                
+                // Seleccionar una geometría
+                const geometry = geometries[i];
+                
+                // Crear material con color basado en la posición
+                const hue = i / 6;
+                const material = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color().setHSL(hue, 0.7, 0.5),
+                    roughness: 0.5,
+                    metalness: 0.5
+                });
+                
+                // Crear objeto
+                const object = new THREE.Mesh(geometry, material);
+                object.position.set(x, 1, z);
+                object.castShadow = true;
+                object.receiveShadow = true;
+                
+                // Datos para animación
+                object.userData.baseY = 1;
+                object.userData.angle = angle;
+                object.userData.radius = radius;
+                object.userData.phase = Math.random() * Math.PI * 2;
+                object.userData.speed = 0.3 + Math.random() * 0.5;
+                object.userData.rotationSpeed = 0.01 + Math.random() * 0.02;
+                object.userData.rotationAxis = new THREE.Vector3(
+                    Math.random() - 0.5,
+                    Math.random() - 0.5,
+                    Math.random() - 0.5
+                ).normalize();
+                
+                scene.add(object);
+            }
+            
+            // Partículas flotantes en el ambiente
+            createAmbientParticles();
+        }
+        
+        // Crear partículas ambientales
+        function createAmbientParticles() {
+            const particleCount = 100;
+            const particleGeometry = new THREE.BufferGeometry();
+            const particlePositions = new Float32Array(particleCount * 3);
+            
+            for (let i = 0; i < particleCount * 3; i += 3) {
+                // Dispersar en un área mayor
+                const x = (Math.random() - 0.5) * 16;
+                const y = Math.random() * 5 + 0.5;
+                const z = (Math.random() - 0.5) * 16;
+                
+                particlePositions[i] = x;
+                particlePositions[i + 1] = y;
+                particlePositions[i + 2] = z;
+            }
+            
+            particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+            
+            const particleMaterial = new THREE.PointsMaterial({
+                color: 0x3399ff,
+                size: 0.08,
+                blending: THREE.AdditiveBlending,
+                transparent: true,
+                opacity: 0.5
+            });
+            
+            const particles = new THREE.Points(particleGeometry, particleMaterial);
+            particles.userData.isAmbientParticles = true;
+            
+            scene.add(particles);
+        }
+        
+        // Control de tamaño de ventana
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // Función de animación
+        function animate() {
+            renderer.setAnimationLoop(render);
+        }
+        
+        // Renderizado de la escena
+        function render() {
+            const time = clock.getElapsedTime();
+            
+            // Actualizar controles de órbita
+            controls.update();
+            updateSkyFollow(skybox, camera);
+            
+            // Animar el modelo leprechaun (rotación suave)
+            if (leprechaun) {
+                leprechaun.rotation.y += 0.005;
+            }
+            
+            // Animar objetos decorativos
+            scene.traverse((object) => {
+                if (object.userData && object.userData.baseY) {
+                    // Flotando suavemente
+                    object.position.y = object.userData.baseY + Math.sin(time * object.userData.speed + object.userData.phase) * 0.2;
+                    
+                    // Rotación personalizada
+                    if (object.userData.rotationAxis) {
+                        object.rotateOnAxis(object.userData.rotationAxis, object.userData.rotationSpeed);
+                    }
+                }
+                
+                // Animar partículas ambientales
+                if (object.userData && object.userData.isAmbientParticles) {
+                    const positions = object.geometry.attributes.position.array;
+                    
+                    for (let i = 0; i < positions.length; i += 3) {
+                        // Mover partículas lentamente hacia arriba
+                        positions[i + 1] += 0.005;
+                        
+                        // Si superan cierta altura, resetear abajo
+                        if (positions[i + 1] > 5) {
+                            positions[i + 1] = 0.5;
+                            positions[i] = (Math.random() - 0.5) * 16;
+                            positions[i + 2] = (Math.random() - 0.5) * 16;
+                        }
+                        
+                        // Movimiento ondulante
+                        positions[i] += Math.sin(time + i * 0.1) * 0.001;
+                        positions[i + 2] += Math.cos(time + i * 0.1) * 0.001;
+                    }
+                    
+                    object.geometry.attributes.position.needsUpdate = true;
+                }
+            });
+            
+            // Renderizar
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Entanglement Visualization</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css">
+    <style>
+        @keyframes gradientMove {
+            0% {
+                background-position: 0% 50%;
+            }
+            50% {
+                background-position: 100% 50%;
+            }
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #93c5fd, #60a5fa, #3b82f6, #60a5fa, #93c5fd);
+            background-size: 400% 400%;
+            animation: gradientMove 8s ease infinite;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #2d3748;
+        }
+        #canvas-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+        #info-panel {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 65%;
+            max-width: 800px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px 20px;
+            box-sizing: border-box;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        .info-content {
+            text-align: center;
+        }
+        .equation-container {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            text-align: center;
+            width: 260px;
+            top: 66%;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.6);
+        }
+        #qubit-a-container {
+            left: 25%;
+            transform: translateX(-50%);
+        }
+        #qubit-b-container {
+            left: 75%;
+            transform: translateX(-50%);
+        }
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            color: #4a5568;
+            padding: 25px 50px;
+            border-radius: 15px;
+            font-size: 20px;
+            font-weight: 600;
+            z-index: 100;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+        .sphere-label {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.95);
+            color: #2d3748;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.7);
+        }
+        #qubit-a-label {
+            top: 28%;
+            left: 25%;
+        }
+        #qubit-b-label {
+            top: 28%;
+            left: 75%;
+        }
+        .state-indicator {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 2px solid rgba(102, 126, 234, 0.3);
+            font-size: 13px;
+            text-align: center;
+            color: #4a5568;
+            font-weight: 500;
+        }
+        .interactive-hint {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #4a5568;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            text-align: center;
+            max-width: 200px;
+        }
+        .title {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 20px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.95);
+            color: #2d3748;
+            padding: 10px 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        .global-state {
+            position: absolute;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 8px 18px;
+            border-radius: 10px;
+            font-size: 16px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            color: #2d3748;
+        }
+        h3 {
+            margin-top: 0;
+            margin-bottom: 6px;
+            color: #2d3748;
+            font-size: 16px;
+            font-weight: 700;
+        }
+        p {
+            margin: 3px 0;
+            font-size: 12px;
+            color: #4a5568;
+            line-height: 1.4;
+        }
+        .distance-label {
+            position: absolute;
+            top: 82%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            color: #2d3748;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: center;
+            width: auto;
+            white-space: nowrap;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.6);
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">Loading Quantum Entanglement Simulation...</div>
+    <div id="canvas-container"></div>
+    
+    <div class="title">Anti-Symmetric Entanglement State</div>
+    
+    <div class="global-state">
+        <div id="global-equation">|\Psi\rangle = \frac{1}{\sqrt{2}}(|01\rangle - |10\rangle)</div>
+    </div>
+    
+    <div class="equation-container" id="qubit-a-container">
+        <div id="qubit-a-equation">|\psi_A\rangle = |0\rangle</div>
+        <div class="state-indicator" id="qubit-a-state">
+            Prob(|0⟩): 100.0%<br>
+            Prob(|1⟩): 0.0%
+        </div>
+    </div>
+    
+    <div class="equation-container" id="qubit-b-container">
+        <div id="qubit-b-equation">|\psi_B\rangle = |1\rangle</div>
+        <div class="state-indicator" id="qubit-b-state">
+            Prob(|0⟩): 0.0%<br>
+            Prob(|1⟩): 100.0%
+        </div>
+    </div>
+    
+    <div class="distance-label">Independent of physical distance</div>
+    
+    <div id="qubit-a-label" class="sphere-label">Qubit A</div>
+    <div id="qubit-b-label" class="sphere-label">Qubit B</div>
+    
+    <div class="interactive-hint">
+        Click and drag on the left sphere to modify the entangled state
+    </div>
+    
+    <div id="info-panel">
+        <div class="info-content">
+            <h3>Anti-Symmetric Entanglement</h3>
+            <p>This visualization demonstrates an anti-symmetric entangled state, also known as the Bell Ψ<sup>-</sup> state or singlet state.</p>
+            <p>In this state, when qubit A is measured to be |0⟩, qubit B will always be found in the opposite state |1⟩ and vice versa. The minus sign ensures the state is anti-symmetric under particle exchange.</p>
+            <p><strong>Note:</strong> This is the only Bell state that's rotationally invariant and shows perfect anti-correlation in all measurement bases.</p>
+        </div>
+    </div>
+
+    <script>
+        // Renderizar las ecuaciones con KaTeX
+        function renderEquation(elementId, equation) {
+            try {
+                katex.render(equation, document.getElementById(elementId), {
+                    throwOnError: false,
+                    displayMode: true
+                });
+            } catch (e) {
+                console.error("Error rendering equation:", e);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // Renderizar las ecuaciones iniciales
+            renderEquation('qubit-a-equation', '|\\psi_A\\rangle = |0\\rangle');
+            renderEquation('qubit-b-equation', '|\\psi_B\\rangle = |1\\rangle');
+            renderEquation('global-equation', '|\\Psi\\rangle = \\frac{1}{\\sqrt{2}}(|01\\rangle - |10\\rangle)');
+            
+            // Variables globales
+            let scene, camera, renderer;
+            let sphereA, sphereB;
+            let wireframeA, wireframeB;
+            let axesA, axesB;
+            let stateVectorA, stateVectorB;
+            let statePointA, statePointB;
+            let entanglementConnection;
+            let isInteracting = false;
+            let raycaster = new THREE.Raycaster();
+            let mouse = new THREE.Vector2();
+            let thetaA = 0, phiA = 0;
+            let groupA, groupB;
+            let animationTime = 0;
+            
+            // Estado inicial: |0> para A, |1> para B
+            thetaA = 0; // |0⟩ para A, lo que implica |1⟩ para B en un estado antisimétrico
+            
+            // Inicializar Three.js
+            function init() {
+                // Crear escena
+                scene = new THREE.Scene();
+                scene.background = null; // Transparente para ver el gradiente del fondo
+                
+                // Crear cámara
+                camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.z = 5;
+                
+                // Crear renderer
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                renderer.setClearColor(0x000000, 0); // Fondo transparente
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                document.getElementById('canvas-container').appendChild(renderer.domElement);
+                
+                // Añadir luz ambiental
+                const ambientLight = new THREE.AmbientLight(0x404040);
+                scene.add(ambientLight);
+                
+                // Añadir luz direccional
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+                directionalLight.position.set(0, 1, 1).normalize();
+                scene.add(directionalLight);
+                
+                // Crear esferas de Bloch
+                createBlochSpheres();
+                
+                // Crear visualización de entrelazamiento entre esferas
+                createEntanglementVisualization();
+                
+                // Event listeners
+                window.addEventListener('resize', onWindowResize);
+                renderer.domElement.addEventListener('mousedown', onMouseDown);
+                renderer.domElement.addEventListener('mousemove', onMouseMove);
+                renderer.domElement.addEventListener('mouseup', onMouseUp);
+                
+                // Ocultar pantalla de carga
+                document.getElementById('loading').style.display = 'none';
+                
+                // Configurar vector B para estado inicial (opuesto al A - antisimétrico)
+                updateStateVectors();
+                updateQubitStates();
+                updateIndividualEquations();
+                
+                // Animación
+                animate();
+            }
+            
+            // Crear esferas de Bloch
+            function createBlochSpheres() {
+                // Grupo para la esfera A (izquierda)
+                groupA = new THREE.Group();
+                groupA.position.set(-2, 0.5, 0);
+                scene.add(groupA);
+                
+                // Grupo para la esfera B (derecha)
+                groupB = new THREE.Group();
+                groupB.position.set(2, 0.5, 0);
+                scene.add(groupB);
+                
+                // Crear esfera A
+                const sphereGeometry = new THREE.SphereGeometry(1, 32, 32);
+                const sphereMaterial = new THREE.MeshPhongMaterial({
+                    color: 0x3498db,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                sphereA = new THREE.Mesh(sphereGeometry, sphereMaterial);
+                groupA.add(sphereA);
+                
+                // Wireframe para esfera A
+                const wireframeMaterialA = new THREE.MeshBasicMaterial({
+                    color: 0x6ab7ff,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.3
+                });
+                wireframeA = new THREE.Mesh(sphereGeometry, wireframeMaterialA);
+                groupA.add(wireframeA);
+                
+                // Crear esfera B
+                const sphereMaterialB = new THREE.MeshPhongMaterial({
+                    color: 0xe74c3c,
+                    transparent: true,
+                    opacity: 0.2
+                });
+                sphereB = new THREE.Mesh(sphereGeometry, sphereMaterialB);
+                groupB.add(sphereB);
+                
+                // Wireframe para esfera B
+                const wireframeMaterialB = new THREE.MeshBasicMaterial({
+                    color: 0xff6b6b,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.3
+                });
+                wireframeB = new THREE.Mesh(sphereGeometry, wireframeMaterialB);
+                groupB.add(wireframeB);
+                
+                // Crear ejes y ecuador para ambas esferas
+                createAxes(groupA, 0x3498db);
+                createAxes(groupB, 0xe74c3c);
+                
+                // Crear vectores de estado para ambos qubits
+                createStateVectors(groupA, groupB);
+            }
+            
+            // Crear visualización de entrelazamiento entre esferas
+            function createEntanglementVisualization() {
+                // Grupo central para la visualización de entrelazamiento
+                const entanglementGroup = new THREE.Group();
+                scene.add(entanglementGroup);
+                
+                // 1. Crear línea central discontinua con partículas que fluyen
+                const particleGeometry = new THREE.SphereGeometry(0.03, 8, 8);
+                const particleMaterial = new THREE.MeshBasicMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                
+                // Crear partículas que viajarán entre las esferas
+                const numberOfParticles = 6;
+                const particles = [];
+                
+                for (let i = 0; i < numberOfParticles; i++) {
+                    const particle = new THREE.Mesh(particleGeometry, particleMaterial.clone());
+                    particle.material.color = new THREE.Color(
+                        i % 2 === 0 ? 0x3498db : 0xe74c3c
+                    );
+                    
+                    // Posición inicial aleatoria entre las esferas
+                    particle.position.x = (Math.random() * 4) - 2; // Entre -2 y 2
+                    particle.position.y = (Math.random() * 0.6) - 0.3; // Pequeña variación en Y
+                    particle.position.z = (Math.random() * 0.6) - 0.3; // Pequeña variación en Z
+                    
+                    // Velocidad de movimiento (dirección aleatoria inicial)
+                    particle.velocity = Math.random() > 0.5 ? 0.03 : -0.03;
+                    
+                    entanglementGroup.add(particle);
+                    particles.push(particle);
+                }
+                
+                // 2. Líneas dobles que conectan las esferas
+                const lineMaterial = new THREE.LineDashedMaterial({
+                    color: 0xffffff,
+                    dashSize: 0.1,
+                    gapSize: 0.1,
+                    opacity: 0.5,
+                    transparent: true
+                });
+                
+                // Crear líneas discontinuas que conectan las esferas
+                const points = [];
+                points.push(new THREE.Vector3(-2, 0, 0));  // Posición esfera A
+                points.push(new THREE.Vector3(2, 0, 0));   // Posición esfera B
+                
+                const lineGeometry = new THREE.BufferGeometry().setFromPoints(points);
+                const line = new THREE.Line(lineGeometry, lineMaterial);
+                line.computeLineDistances(); // Necesario para líneas discontinuas
+                entanglementGroup.add(line);
+                
+                // 3. Flecha bidireccional para indicar correlación
+                const arrowGeometry = new THREE.ConeGeometry(0.1, 0.2, 8);
+                const arrowMaterialA = new THREE.MeshBasicMaterial({ color: 0x3498db });
+                const arrowMaterialB = new THREE.MeshBasicMaterial({ color: 0xe74c3c });
+                
+                // Flecha de A a B
+                const arrowA = new THREE.Mesh(arrowGeometry, arrowMaterialA);
+                arrowA.position.set(1, 0, 0);
+                arrowA.rotation.z = -Math.PI / 2;
+                entanglementGroup.add(arrowA);
+                
+                // Flecha de B a A
+                const arrowB = new THREE.Mesh(arrowGeometry, arrowMaterialB);
+                arrowB.position.set(-1, 0, 0);
+                arrowB.rotation.z = Math.PI / 2;
+                entanglementGroup.add(arrowB);
+                
+                // 4. Anillos de conexión que crecen y se contraen
+                const ringGeometry = new THREE.RingGeometry(0.15, 0.2, 32);
+                const ringMaterial = new THREE.MeshBasicMaterial({
+                    color: 0xffffff,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.5
+                });
+                
+                const rings = [];
+                const numberOfRings = 3;
+                
+                for (let i = 0; i < numberOfRings; i++) {
+                    const ring = new THREE.Mesh(ringGeometry, ringMaterial.clone());
+                    ring.material.opacity = 0.3;
+                    ring.rotation.y = Math.PI / 2;
+                    ring.scale.set(0.5, 0.5, 0.5);
+                    ring.position.x = (i - 1) * 2; // Distribuidas entre las esferas
+                    
+                    // Estado inicial diferente para cada anillo
+                    ring.scaleState = i / numberOfRings;
+                    
+                    entanglementGroup.add(ring);
+                    rings.push(ring);
+                }
+                
+                // Guardar referencias para animación
+                entanglementConnection = {
+                    particles: particles,
+                    rings: rings
+                };
+            }
+            
+            // Crear ejes y ecuador para una esfera
+            function createAxes(group, color) {
+                // Grupo para los ejes
+                const axesGroup = new THREE.Group();
+                group.add(axesGroup);
+                
+                // Material para los ejes
+                const axisMaterial = new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.6, transparent: true });
+                
+                // Eje X (rojo)
+                const xAxisGeometry = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(-1, 0, 0),
+                    new THREE.Vector3(1, 0, 0)
+                ]);
+                const xAxis = new THREE.Line(xAxisGeometry, new THREE.LineBasicMaterial({ color: 0xff0000 }));
+                axesGroup.add(xAxis);
+                
+                // Eje Y (verde)
+                const yAxisGeometry = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(0, -1.2, 0),
+                    new THREE.Vector3(0, 1.2, 0)
+                ]);
+                const yAxis = new THREE.Line(yAxisGeometry, new THREE.LineBasicMaterial({ color: 0x00ff00 }));
+                axesGroup.add(yAxis);
+                
+                // Eje Z eliminado
+                
+                // Ecuador
+                const equatorPoints = [];
+                for (let i = 0; i <= 64; i++) {
+                    const angle = (i / 64) * Math.PI * 2;
+                    equatorPoints.push(new THREE.Vector3(
+                        Math.cos(angle),
+                        0,
+                        Math.sin(angle)
+                    ));
+                }
+                const equatorGeometry = new THREE.BufferGeometry().setFromPoints(equatorPoints);
+                const equator = new THREE.Line(equatorGeometry, axisMaterial);
+                axesGroup.add(equator);
+                
+                // Etiquetas para estados |0⟩ y |1⟩
+                createStateLabel(group, new THREE.Vector3(0, 1.2, 0), "|0⟩", color);
+                createStateLabel(group, new THREE.Vector3(0, -1.2, 0), "|1⟩", color);
+                
+                return axesGroup;
+            }
+            
+            // Crear etiqueta de estado
+            function createStateLabel(group, position, text, color) {
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.width = 128;
+                canvas.height = 64;
+                
+                context.fillStyle = 'rgba(0,0,0,0)';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                
+                context.font = 'Bold 40px Arial';
+                context.textAlign = 'center';
+                context.textBaseline = 'middle';
+                context.fillStyle = '#ffffff';
+                context.shadowColor = color;
+                context.shadowBlur = 15;
+                context.fillText(text, canvas.width / 2, canvas.height / 2);
+                
+                const texture = new THREE.CanvasTexture(canvas);
+                const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+                const sprite = new THREE.Sprite(material);
+                sprite.position.copy(position);
+                sprite.scale.set(0.5, 0.25, 1);
+                group.add(sprite);
+                
+                return sprite;
+            }
+            
+            // Crear vectores de estado
+            function createStateVectors(groupA, groupB) {
+                // Vector de estado A
+                const stateVectorGeometryA = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(0, 1, 0) // Estado inicial |0⟩
+                ]);
+                const stateVectorMaterialA = new THREE.LineBasicMaterial({ color: 0x3498db, linewidth: 3 });
+                stateVectorA = new THREE.Line(stateVectorGeometryA, stateVectorMaterialA);
+                groupA.add(stateVectorA);
+                
+                // Punto en la punta del vector A
+                statePointA = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.05, 16, 16),
+                    new THREE.MeshPhongMaterial({
+                        color: 0x3498db,
+                        emissive: 0x3498db,
+                        emissiveIntensity: 0.5
+                    })
+                );
+                statePointA.position.set(0, 1, 0);
+                groupA.add(statePointA);
+                
+                // Vector de estado B - para estado antisimétrico, empieza en |1⟩ (opuesto a A)
+                const stateVectorGeometryB = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(0, -1, 0) // Estado inicial |1⟩
+                ]);
+                const stateVectorMaterialB = new THREE.LineBasicMaterial({ color: 0xe74c3c, linewidth: 3 });
+                stateVectorB = new THREE.Line(stateVectorGeometryB, stateVectorMaterialB);
+                groupB.add(stateVectorB);
+                
+                // Punto en la punta del vector B
+                statePointB = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.05, 16, 16),
+                    new THREE.MeshPhongMaterial({
+                        color: 0xe74c3c,
+                        emissive: 0xe74c3c,
+                        emissiveIntensity: 0.5
+                    })
+                );
+                statePointB.position.set(0, -1, 0);
+                groupB.add(statePointB);
+            }
+            
+            // Evento de clic
+            function onMouseDown(event) {
+                const rect = renderer.domElement.getBoundingClientRect();
+                mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+                
+                // Raycast para detectar intersección con la esfera A
+                raycaster.setFromCamera(mouse, camera);
+                
+                // Comprobar si el rayo intersecta con la esfera A
+                const intersects = raycaster.intersectObject(sphereA);
+                
+                if (intersects.length > 0) {
+                    isInteracting = true;
+                    updateStateFromIntersection(intersects[0].point);
+                }
+            }
+            
+            // Evento de movimiento del ratón
+            function onMouseMove(event) {
+                if (!isInteracting) return;
+                
+                const rect = renderer.domElement.getBoundingClientRect();
+                mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+                
+                // Raycast para detectar intersección con la esfera A
+                raycaster.setFromCamera(mouse, camera);
+                
+                // Comprobar si el rayo intersecta con la esfera A
+                const intersects = raycaster.intersectObject(sphereA);
+                
+                if (intersects.length > 0) {
+                    updateStateFromIntersection(intersects[0].point);
+                }
+            }
+            
+            // Actualizar estado basado en la intersección del rayo con la esfera
+            function updateStateFromIntersection(point) {
+                // Convertir el punto de intersección global a local respecto al grupo A
+                const localPoint = point.clone().sub(groupA.position);
+                
+                // Normalizar el vector (asegurarse de que está en la superficie de la esfera)
+                localPoint.normalize();
+                
+                // Calcular theta y phi a partir del punto normalizado
+                thetaA = Math.acos(localPoint.y);
+                phiA = Math.atan2(localPoint.z, localPoint.x);
+                
+                // Actualizar vectores de estado
+                updateStateVectors();
+                updateQubitStates();
+                updateIndividualEquations();
+            }
+            
+            // Finalizar interacción
+            function onMouseUp() {
+                isInteracting = false;
+            }
+            
+            // Actualizar vectores de estado
+            function updateStateVectors() {
+                // Qubit A - Actualizar según los ángulos
+                const xA = Math.sin(thetaA) * Math.cos(phiA);
+                const zA = Math.sin(thetaA) * Math.sin(phiA);
+                const yA = Math.cos(thetaA);
+                
+                // Actualizar vector A
+                stateVectorA.geometry.dispose();
+                stateVectorA.geometry = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(xA, yA, zA)
+                ]);
+                statePointA.position.set(xA, yA, zA);
+                
+                // Qubit B - Correlación antisimétrica (estado opuesto)
+                // Para el estado antisimétrico, aplicamos una rotación de π alrededor del eje Y
+                // Esto invierte el estado: |0⟩ ⟷ |1⟩
+                const xB = Math.sin(Math.PI - thetaA) * Math.cos(phiA + Math.PI);
+                const zB = Math.sin(Math.PI - thetaA) * Math.sin(phiA + Math.PI);
+                const yB = Math.cos(Math.PI - thetaA);
+                
+                // Actualizar vector B
+                stateVectorB.geometry.dispose();
+                stateVectorB.geometry = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(xB, yB, zB)
+                ]);
+                statePointB.position.set(xB, yB, zB);
+            }
+            
+            // Actualizar ecuaciones individuales para cada qubit
+            function updateIndividualEquations() {
+                // Formato para coeficientes
+                function formatCoef(value) {
+                    if (Math.abs(value) < 0.01) return "0";
+                    if (Math.abs(value - 1) < 0.01) return "1";
+                    if (Math.abs(value + 1) < 0.01) return "-1";
+                    return value.toFixed(2);
+                }
+                
+                // Formato para fase en términos de π
+                function formatPhase(phase) {
+                    // Normalizar fase a 0-2π
+                    while (phase < 0) phase += 2 * Math.PI;
+                    while (phase > 2 * Math.PI) phase -= 2 * Math.PI;
+                    
+                    const piRatio = phase / Math.PI;
+                    
+                    // Casos comunes
+                    if (Math.abs(piRatio) < 0.05) return "0";
+                    if (Math.abs(piRatio - 0.5) < 0.05) return "\\frac{\\pi}{2}";
+                    if (Math.abs(piRatio - 1) < 0.05) return "\\pi";
+                    if (Math.abs(piRatio - 1.5) < 0.05) return "\\frac{3\\pi}{2}";
+                    if (Math.abs(piRatio - 2) < 0.05) return "2\\pi";
+                    
+                    // Aproximar a fracciones comunes de π
+                    for (let d = 1; d <= 12; d++) {
+                        for (let n = 1; n < d; n++) {
+                            if (Math.abs(piRatio - n/d) < 0.05) {
+                                return "\\frac{" + n + "\\pi}{" + d + "}";
+                            }
+                        }
+                    }
+                    
+                    // Valor decimal como último recurso
+                    return phase.toFixed(2);
+                }
+                
+                // Calcular coeficientes para el qubit A
+                const cosA = Math.cos(thetaA/2);
+                const sinA = Math.sin(thetaA/2);
+                const phaseA = phiA;
+                
+                // Ecuación para qubit A
+                let equationA = "|\\psi_A\\rangle = ";
+                
+                if (Math.abs(cosA) > 0.01) {
+                    equationA += formatCoef(cosA) + "|0\\rangle";
+                }
+                
+                if (Math.abs(sinA) > 0.01) {
+                    if (Math.abs(cosA) > 0.01) {
+                        equationA += " + ";
+                    }
+                    
+                    if (Math.abs(phaseA) < 0.01) {
+                        equationA += formatCoef(sinA) + "|1\\rangle";
+                    } else {
+                        equationA += formatCoef(sinA) + "e^{i" + formatPhase(phaseA) + "}|1\\rangle";
+                    }
+                }
+                
+                // Para el estado antisimétrico: Qubit B está en estado opuesto
+                // Si A es α|0⟩ + β|1⟩, entonces B es β|0⟩ - α|1⟩
+                // Estas son las probabilidades invertidas para un estado antisimétrico
+                
+                // Calculamos los coeficientes para el qubit B
+                const cosB = Math.sin(thetaA/2); // Invertido respecto a A
+                const sinB = Math.cos(thetaA/2); // Invertido respecto a A
+                const phaseB = phiA + Math.PI;   // Añadimos fase de π para el término negativo
+                
+                let equationB = "|\\psi_B\\rangle = ";
+                
+                if (Math.abs(cosB) > 0.01) {
+                    equationB += formatCoef(cosB) + "|0\\rangle";
+                }
+                
+                if (Math.abs(sinB) > 0.01) {
+                    if (Math.abs(cosB) > 0.01) {
+                        equationB += " + ";
+                    }
+                    
+                    // Para el estado antisimétrico hay un signo negativo
+                    if (Math.abs(phaseB % (2*Math.PI) - Math.PI) < 0.01) {
+                        equationB += "-" + formatCoef(sinB) + "|1\\rangle";
+                    } else {
+                        equationB += formatCoef(sinB) + "e^{i" + formatPhase(phaseB) + "}|1\\rangle";
+                    }
+                }
+                
+                // Actualizar las ecuaciones en la UI
+                renderEquation('qubit-a-equation', equationA);
+                renderEquation('qubit-b-equation', equationB);
+            }
+            
+            // Actualizar visualización del estado de los qubits
+            function updateQubitStates() {
+                // Para el qubit A, las probabilidades son directas
+                const probZeroA = Math.pow(Math.cos(thetaA/2), 2);
+                const probOneA = Math.pow(Math.sin(thetaA/2), 2);
+                
+                document.getElementById('qubit-a-state').innerHTML = 
+                    `Prob(|0⟩): ${(probZeroA * 100).toFixed(1)}%<br>` +
+                    `Prob(|1⟩): ${(probOneA * 100).toFixed(1)}%`;
+                
+                // Para el qubit B, las probabilidades están invertidas en el estado antisimétrico
+                document.getElementById('qubit-b-state').innerHTML = 
+                    `Prob(|0⟩): ${(probOneA * 100).toFixed(1)}%<br>` +
+                    `Prob(|1⟩): ${(probZeroA * 100).toFixed(1)}%`;
+            }
+            
+            // Animar entrelazamiento
+            function animateEntanglement() {
+                animationTime += 0.01;
+                
+                if (entanglementConnection) {
+                    // Animar partículas
+                    entanglementConnection.particles.forEach(particle => {
+                        // Mover partícula en el eje X
+                        particle.position.x += particle.velocity;
+                        
+                        // Si la partícula sale del rango, reiniciarla desde el otro extremo
+                        if (particle.position.x > 2) {
+                            particle.position.x = -2;
+                        } else if (particle.position.x < -2) {
+                            particle.position.x = 2;
+                        }
+                        
+                        // Añadir movimiento ondulatorio
+                        const waveOffset = 0.05 * Math.sin(animationTime * 3 + particle.position.x);
+                        particle.position.y = waveOffset;
+                        
+                        // Pulsar la opacidad
+                        particle.material.opacity = 0.5 + 0.5 * Math.sin(animationTime * 2 + particle.position.x);
+                        
+                        // Escalar de forma pulsante
+                        const scaleVal = 1 + 0.2 * Math.sin(animationTime * 3 + particle.position.x * 2);
+                        particle.scale.set(scaleVal, scaleVal, scaleVal);
+                    });
+                    
+                    // Animar anillos
+                    entanglementConnection.rings.forEach((ring, index) => {
+                        ring.scaleState += 0.005;
+                        if (ring.scaleState > 1) {
+                            ring.scaleState = 0;
+                        }
+                        
+                        // Escala que crece y luego desaparece
+                        let scale = 0;
+                        const phase = ring.scaleState;
+                        
+                        if (phase < 0.5) {
+                            // Crecimiento
+                            scale = phase * 2; // 0 -> 1
+                            ring.material.opacity = 0.5;
+                        } else {
+                            // Desaparición
+                            scale = 1 - ((phase - 0.5) * 2); // 1 -> 0
+                            ring.material.opacity = 0.5 * scale; // Desvanecer
+                        }
+                        
+                        ring.scale.set(scale * 3, scale * 3, scale * 3);
+                    });
+                }
+            }
+            
+            // Manejar cambio de tamaño de ventana
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+            
+            // Bucle de animación
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                // Animación automática de vectores si no hay interacción
+                if (!isInteracting) {
+                    animationTime += 0.008;
+                    thetaA = Math.PI * 0.5 + Math.sin(animationTime) * Math.PI * 0.4;
+                    phiA = animationTime * 0.5;
+                    updateStateVectors();
+                    updateQubitStates();
+                    updateIndividualEquations();
+                }
+                
+                animateEntanglement();
+                renderer.render(scene, camera);
+            }
+            
+            // Iniciar la simulación
+            setTimeout(init, 500);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animaciones VR y visor 3D — Galería</title>
+    <style>
+        :root { --bg: #0d111a; --card: #161d2b; --fg: #e8ecf3; --muted: #9aa5b8; --accent: #4cc38a; --border: rgba(255,255,255,.1); }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.5; }
+        main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 60px; }
+        h1 { font-size: 28px; margin: 0 0 6px; }
+        .lead { color: var(--muted); margin: 0 0 32px; }
+        h2 { font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 32px 0 12px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+        a.card { display: flex; flex-direction: column; gap: 6px; padding: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+        a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
+        a.card.featured { border-color: rgba(76,195,138,.5); background: linear-gradient(135deg, #17283a, #162a24); }
+        .card .t { font-weight: 600; font-size: 16px; }
+        .card .d { color: var(--muted); font-size: 14px; }
+        .card .tags { margin-top: auto; padding-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+        .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: #243049; color: var(--muted); }
+        .note { margin-top: 36px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; }
+        code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; color: var(--fg); }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Animaciones VR y visor 3D</h1>
+    <p class="lead">Ejemplos interactivos en el navegador (Three.js / WebXR) y un visor para los modelos 3D del repositorio.</p>
+
+    <h2>Visor 3D</h2>
+    <div class="grid">
+        <a class="card featured" href="visor/index.html">
+            <span class="t">📂 Visor 3D / VR de modelos</span>
+            <span class="d">Abre cualquier fichero de <code>modelos/</code> (GLB, GLTF, STL) como modelo, escenario o fondo, o uno de tu ordenador. Compatible con Meta Quest.</span>
+            <span class="tags"><span class="tag">GLB</span><span class="tag">STL</span><span class="tag">WebXR</span></span>
+        </a>
+        <a class="card" href="visor/index.html?model=personajes__leprechaun2&amp;scene=escenarios__house_on_lake&amp;sky=skyboxes__XR_Arnasa_Skybox">
+            <span class="t">🏡 Leprechaun en la casa del lago</span>
+            <span class="d">Acceso directo del visor: personaje + escenario + skybox.</span>
+            <span class="tags"><span class="tag">Visor</span><span class="tag">Escenario</span></span>
+        </a>
+    </div>
+
+    <h2>Animaciones</h2>
+    <div class="grid">
+        <a class="card" href="animaciones/leprechaun-3d/index.html">
+            <span class="t">☘️ Leprechaun 3D</span>
+            <span class="d">Escena VR con el modelo del leprechaun sobre un pedestal, columnas, objetos flotantes y skybox de acantilados.</span>
+            <span class="tags"><span class="tag">Three.js</span><span class="tag">WebXR</span><span class="tag">GLB</span></span>
+        </a>
+        <a class="card" href="animaciones/esfera-bloch/index.html">
+            <span class="t">⚛️ Qubit — esfera de Bloch</span>
+            <span class="d">Superposición cuántica de un qubit visualizada en la esfera de Bloch, con probabilidades en vivo.</span>
+            <span class="tags"><span class="tag">Three.js</span><span class="tag">KaTeX</span></span>
+        </a>
+        <a class="card" href="animaciones/entrelazamiento-cuantico/index.html">
+            <span class="t">🔗 Entrelazamiento cuántico</span>
+            <span class="d">Dos qubits en estado de Bell antisimétrico: modifica uno y observa la correlación con el otro.</span>
+            <span class="tags"><span class="tag">Three.js</span><span class="tag">KaTeX</span></span>
+        </a>
+        <a class="card" href="animaciones/bb84-qkd/index.html">
+            <span class="t">🔐 BB84 — distribución cuántica de claves</span>
+            <span class="d">Simulación paso a paso del protocolo BB84 entre Alice y Bob, con espía (Eve) opcional y QBER.</span>
+            <span class="tags"><span class="tag">HTML/JS</span></span>
+        </a>
+        <a class="card" href="animaciones/aws-elastic/index.html">
+            <span class="t">☁️ Contenedores Elastic en AWS</span>
+            <span class="d">Simulación del ciclo de vida de contenedores en una VPC de AWS: desplegar, conectar, detener, terminar.</span>
+            <span class="tags"><span class="tag">HTML/JS</span></span>
+        </a>
+    </div>
+
+    <p class="note">
+        Para usar los modelos 3D en local no abras los HTML con doble clic: ejecuta <code>start-server.bat</code>
+        (o <code>python -m http.server 8000</code>) y entra en <code>http://localhost:8000</code>.
+        Para VR en Meta Quest se necesita HTTPS: usa la versión publicada en GitHub Pages.
+    </p>
+</main>
+</body>
+</html>

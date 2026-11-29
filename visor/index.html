@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor 3D / VR — Modelos GLB y escenarios</title>
+    <style>
+        :root { --bg: rgba(14, 18, 28, 0.88); --fg: #e8ecf3; --muted: #9aa5b8; --accent: #4cc38a; --border: rgba(255,255,255,0.12); --card: #182030; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--fg); }
+        canvas { display: block; }
+        #panel {
+            position: absolute; top: 12px; left: 12px; width: 300px; max-height: calc(100% - 24px); overflow: auto;
+            background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; backdrop-filter: blur(6px);
+            font-size: 13px; z-index: 10; transition: transform .25s;
+        }
+        #panel.collapsed { transform: translateX(calc(-100% - 20px)); }
+        #toggle { position: absolute; top: 12px; left: 12px; z-index: 11; display: none; }
+        #panel.collapsed + #toggle { display: block; }
+        h1 { font-size: 16px; margin: 0 0 2px; }
+        .sub { color: var(--muted); margin: 0 0 12px; font-size: 12px; }
+        label.cap { display: block; color: var(--muted); margin: 10px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+        select, input[type=range] { width: 100%; }
+        select, input[type=search] { background: #1b2232; color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; font-size: 13px; }
+        .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+        .row label { font-size: 13px; }
+        button, .filebtn {
+            background: #243049; color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px; font-family: inherit;
+        }
+        button:hover, .filebtn:hover { background: #2e3d5d; }
+        button.primary { background: #1f7a52; border-color: #2fa36f; }
+        button.primary:hover { background: #25915f; }
+        button.big { width: 100%; padding: 9px; font-size: 14px; margin-bottom: 4px; }
+        .filebtn input { display: none; }
+        #stats { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.5; }
+        #stats b { color: var(--fg); font-weight: 600; }
+        #credits { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+        .warn { display: none; margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(230, 160, 40, .15); border: 1px solid rgba(230,160,40,.5); font-size: 12px; line-height: 1.45; }
+        code { background: rgba(255,255,255,.1); padding: 1px 4px; border-radius: 4px; }
+        .hint { color: var(--muted); font-size: 11px; margin-top: 10px; line-height: 1.45; }
+        a { color: var(--accent); }
+        #loading {
+            position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; display: none;
+            background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 18px 24px; min-width: 280px; text-align: center;
+        }
+        #loading .bar { height: 8px; background: #2a3245; border-radius: 4px; overflow: hidden; margin-top: 10px; }
+        #loading .bar div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+        #drop { position: absolute; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; font-size: 22px;
+            background: rgba(20, 120, 80, .35); border: 3px dashed var(--accent); pointer-events: none; }
+        body.dragging #drop { display: flex; }
+
+        /* Ventana de selección de modelos */
+        dialog#browser {
+            width: min(920px, 94vw); max-height: 86vh; padding: 0; border: 1px solid var(--border); border-radius: 14px;
+            background: #0f1420; color: var(--fg);
+        }
+        dialog#browser::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(2px); }
+        .dlg-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: #0f1420; z-index: 1; flex-wrap: wrap; }
+        .dlg-head h2 { margin: 0; font-size: 17px; flex: 1; min-width: 180px; }
+        .dlg-head input[type=search] { width: 220px; }
+        .dlg-body { padding: 6px 18px 18px; overflow: auto; max-height: calc(86vh - 64px); }
+        .group h3 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 16px 0 8px; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+        .card.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+        .card .name { font-weight: 600; font-size: 14px; word-break: break-word; }
+        .card .file { color: var(--muted); font-size: 11px; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+        .card .meta { color: var(--muted); font-size: 12px; line-height: 1.45; }
+        .card .meta span.badge { display: inline-block; background: #243049; border-radius: 4px; padding: 0 5px; margin-right: 4px; color: var(--fg); font-size: 11px; }
+        .card .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
+        .empty { color: var(--muted); padding: 20px 0; }
+    </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="panel">
+        <h1>Visor 3D / VR</h1>
+        <p class="sub"><a href="../index.html">← Volver a la galería</a></p>
+
+        <button id="btn-browse" class="primary big">📂 Abrir modelo…</button>
+
+        <label class="cap" for="sel-model">Modelo</label>
+        <select id="sel-model"></select>
+
+        <label class="cap" for="sel-scene">Escenario</label>
+        <select id="sel-scene"></select>
+
+        <label class="cap" for="sel-sky">Fondo</label>
+        <select id="sel-sky"></select>
+
+        <label class="cap" for="rng-height">Altura del modelo: <span id="val-height">1.5</span> m</label>
+        <input id="rng-height" type="range" min="0.2" max="10" step="0.1" value="1.5">
+
+        <div class="row">
+            <input id="chk-real" type="checkbox"><label for="chk-real">Tamaño real (sin escalar)</label>
+        </div>
+        <div class="row">
+            <input id="chk-rotate" type="checkbox" checked><label for="chk-rotate">Auto-rotar</label>
+            <input id="chk-wire" type="checkbox"><label for="chk-wire">Malla</label>
+        </div>
+        <div class="row">
+            <button id="btn-reset">Reencuadrar cámara</button>
+            <button id="btn-panel">Ocultar panel</button>
+        </div>
+
+        <div id="warn" class="warn"></div>
+        <div id="stats"></div>
+        <div id="credits"></div>
+        <p class="hint">
+            Ratón: arrastrar = orbitar, rueda = zoom, botón derecho = desplazar.<br>
+            Puedes <b>arrastrar un .glb / .stl</b> del ordenador sobre la ventana.<br>
+            VR (Meta Quest): pulsa <b>ENTER VR</b>. Stick izquierdo = moverse, stick derecho = girar.
+        </p>
+    </div>
+    <button id="toggle">☰ Panel</button>
+
+    <dialog id="browser">
+        <div class="dlg-head">
+            <h2>Seleccionar modelo 3D</h2>
+            <input id="search" type="search" placeholder="Buscar…" autocomplete="off">
+            <label class="filebtn">Archivo del ordenador…<input id="file-local" type="file" accept=".glb,.gltf,.stl"></label>
+            <button id="btn-close" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="dlg-body">
+            <div id="dlg-warn" class="warn"></div>
+            <div id="catalog"></div>
+        </div>
+    </dialog>
+
+    <div id="loading"><div id="loading-text">Cargando…</div><div class="bar"><div id="loading-bar"></div></div></div>
+    <div id="drop">Suelta aquí el archivo .glb / .gltf / .stl</div>
+
+    <script type="module" src="viewer.js"></script>
+</body>
+</html>

@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BB84 QKD – Distribución Cuántica de Claves</title>
+<style>
+/* ===== VARIABLES & RESET ===== */
+:root {
+  --bg:          #030312;
+  --bg-card:     #0b0b26;
+  --bg-card2:    #12123a;
+  --alice:       #00ff88;
+  --bob:         #b04fff;
+  --eve:         #ff3344;
+  --channel:     #4488ff;
+  --bit0:        #00e5ff;
+  --bit1:        #ff00ff;
+  --match:       #00ff88;
+  --nomatch:     #ff3344;
+  --text:        #dde0ff;
+  --dim:         #6668aa;
+  --border:      #20204a;
+  --gold:        #ffd700;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', Tahoma, Geneva, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ===== STARFIELD BG ===== */
+.stars {
+  position: fixed;
+  top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.star {
+  position: absolute;
+  background: #fff;
+  border-radius: 50%;
+  animation: twinkle var(--dur, 3s) infinite alternate;
+  opacity: 0.3;
+}
+@keyframes twinkle {
+  0%   { opacity: 0.1; }
+  100% { opacity: 0.6; }
+}
+
+/* ===== HEADER ===== */
+.header {
+  text-align: center;
+  padding: 32px 20px 16px;
+  position: relative;
+  z-index: 1;
+}
+.header h1 {
+  font-size: clamp(1.6rem, 4vw, 2.6rem);
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--alice) 0%, var(--channel) 50%, var(--bob) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 2px;
+  margin-bottom: 6px;
+}
+.header .subtitle {
+  color: var(--dim);
+  font-size: 0.9rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* ===== TOP CONTROLS ===== */
+.top-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  position: relative;
+  z-index: 1;
+  flex-wrap: wrap;
+}
+.btn {
+  padding: 9px 22px;
+  border-radius: 30px;
+  border: 2px solid;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  transition: all 0.25s;
+  text-transform: uppercase;
+}
+.btn-new {
+  border-color: var(--alice);
+  color: var(--alice);
+}
+.btn-new:hover {
+  background: var(--alice);
+  color: #000;
+  box-shadow: 0 0 20px rgba(0,255,136,0.45);
+}
+.btn-eve {
+  border-color: var(--dim);
+  color: var(--dim);
+}
+.btn-eve.active {
+  border-color: var(--eve);
+  color: var(--eve);
+  background: rgba(255,51,68,0.1);
+  box-shadow: 0 0 20px rgba(255,51,68,0.4);
+}
+.btn-eve:hover {
+  border-color: var(--eve);
+  color: var(--eve);
+}
+
+/* ===== STEP INDICATOR ===== */
+.step-indicator {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 20px 16px;
+  position: relative;
+  z-index: 1;
+  gap: 0;
+}
+.si-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.si-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--dim);
+  background: var(--bg);
+  transition: all 0.35s;
+  position: relative;
+  z-index: 2;
+}
+.si-label {
+  font-size: 0.6rem;
+  color: var(--dim);
+  text-align: center;
+  max-width: 72px;
+  line-height: 1.3;
+  transition: all 0.35s;
+}
+.si-line {
+  width: 50px;
+  height: 2px;
+  background: var(--border);
+  margin: 0 -1px 22px;
+  flex-shrink: 0;
+  transition: background 0.35s;
+}
+.si-item.active   .si-circle { border-color: var(--channel); color: #fff; background: var(--channel); box-shadow: 0 0 16px rgba(68,136,255,0.6); }
+.si-item.active   .si-label  { color: var(--channel); }
+.si-item.done     .si-circle { border-color: var(--alice); color: var(--alice); background: rgba(0,255,136,0.1); }
+.si-item.done     .si-label  { color: var(--alice); }
+.si-line.done   { background: var(--alice); }
+
+/* ===== MAIN CONTENT ===== */
+.main {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 0 16px 40px;
+  position: relative;
+  z-index: 1;
+}
+.step-desc {
+  text-align: center;
+  color: var(--dim);
+  font-size: 0.88rem;
+  margin-bottom: 18px;
+  padding: 0 10px;
+  min-height: 20px;
+}
+.step-view {
+  animation: fadeUp 0.4s ease;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== CARD ===== */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card.alice-c  { border-color: rgba(0,255,136,0.3); }
+.card.alice-c  .card-title { color: var(--alice); }
+.card.bob-c    { border-color: rgba(176,79,255,0.3); }
+.card.bob-c    .card-title { color: var(--bob); }
+.card.eve-c    { border-color: rgba(255,51,68,0.4); background: #160510; }
+.card.eve-c    .card-title { color: var(--eve); }
+.card.ch-c     { border-color: rgba(68,136,255,0.3); }
+.card.ch-c     .card-title { color: var(--channel); }
+.card.gold-c   { border-color: rgba(255,215,0,0.35); }
+.card.gold-c   .card-title { color: var(--gold); }
+
+/* ===== TABLE ===== */
+.qtable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-size: 0.85rem;
+}
+.qtable th {
+  text-align: center;
+  padding: 7px 4px;
+  color: var(--dim);
+  font-weight: 600;
+  font-size: 0.73rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.qtable td {
+  text-align: center;
+  padding: 9px 6px;
+  border-radius: 6px;
+  background: var(--bg-card2);
+  transition: background 0.25s;
+}
+.qtable td.pos { color: var(--dim); font-size: 0.75rem; background: transparent; }
+.td-match   { background: rgba(0,255,136,0.1)  !important; border: 1px solid rgba(0,255,136,0.35) !important; }
+.td-nomatch { background: rgba(255,51,68,0.06)  !important; border: 1px solid rgba(255,51,68,0.2)  !important; opacity: 0.5; }
+.td-error   { background: rgba(255,51,68,0.18) !important; border: 1px solid var(--eve) !important; }
+.td-ok      { background: rgba(0,229,255,0.08) !important; }
+
+/* ===== BADGES ===== */
+.bit-b {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%;
+  font-weight: 700; font-size: 0.85rem;
+}
+.bit-b.b0 { background: rgba(0,229,255,0.12); color: var(--bit0); border: 1.5px solid var(--bit0); }
+.bit-b.b1 { background: rgba(255,0,255,0.12); color: var(--bit1); border: 1.5px solid var(--bit1); }
+
+.base-b {
+  display: inline-block; padding: 2px 9px; border-radius: 4px;
+  font-weight: 700; font-size: 1.05rem;
+}
+.base-rect { background: rgba(255,255,0,0.08); color: #ffff00; border: 1px solid #ffff0055; }
+.base-diag { background: rgba(255,136,0,0.08); color: #ff8800; border: 1px solid #ff880055; }
+
+/* ===== PHOTON ===== */
+.ph { display: inline-block; font-size: 1.55rem; line-height: 1; }
+.ph-v  { color: var(--bit0); }   /* ↕ */
+.ph-h  { color: var(--bit1); }   /* ↔ */
+.ph-d0 { color: var(--bit0); }   /* ↗ */
+.ph-d1 { color: var(--bit1); }   /* ↘ */
+
+/* ===== TRANSMISSION VISUAL ===== */
+.tx-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 18px 0;
+  flex-wrap: wrap;
+  row-gap: 12px;
+  position: relative;
+}
+.party-box {
+  border-radius: 12px;
+  padding: 14px 16px;
+  text-align: center;
+  min-width: 130px;
+}
+.alice-box { background: rgba(0,255,136,0.04); border: 2px solid rgba(0,255,136,0.4); }
+.bob-box   { background: rgba(176,79,255,0.04); border: 2px solid rgba(176,79,255,0.4); }
+.eve-box   { background: rgba(255,51,68,0.07);  border: 2px solid rgba(255,51,68,0.5); animation: eveGlow 2s infinite; }
+
+@keyframes eveGlow {
+  0%,100% { box-shadow: 0 0 8px  rgba(255,51,68,0.3); }
+  50%      { box-shadow: 0 0 26px rgba(255,51,68,0.7); }
+}
+
+.ch-arrow {
+  flex: 1;
+  min-width: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
+.arrow-line {
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--channel), var(--channel), transparent);
+  position: relative;
+  overflow: visible;
+}
+.ph-stream {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 160px;
+  margin: 4px auto 0;
+}
+
+/* ===== ANIMATED PHOTONS ===== */
+.photon-animated {
+  position: absolute;
+  font-size: 1.8rem;
+  opacity: 0;
+  animation: photonTravel 3s infinite;
+  top: 50%;
+  transform: translateY(-50%);
+  filter: drop-shadow(0 0 8px currentColor);
+}
+
+@keyframes photonTravel {
+  0% {
+    left: 0%;
+    opacity: 0;
+    transform: translateY(-50%) scale(0.5);
+  }
+  10% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+  90% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+    transform: translateY(-50%) scale(0.5);
+  }
+}
+
+.photon-animated:nth-child(2) { animation-delay: 0.5s; }
+.photon-animated:nth-child(3) { animation-delay: 1s; }
+.photon-animated:nth-child(4) { animation-delay: 1.5s; }
+.photon-animated:nth-child(5) { animation-delay: 2s; }
+.photon-animated:nth-child(6) { animation-delay: 2.5s; }
+
+/* ===== BASE EXCHANGE ANIMATION ===== */
+.base-exchange {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 20px;
+  position: relative;
+  margin: 20px 0;
+}
+
+.base-sender, .base-receiver {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 2;
+}
+
+.base-icon {
+  font-size: 3rem;
+  filter: drop-shadow(0 0 10px currentColor);
+}
+
+.base-stream {
+  position: absolute;
+  top: 50%;
+  left: 25%;
+  right: 25%;
+  height: 3px;
+  background: linear-gradient(90deg, var(--alice), var(--channel), var(--bob));
+  opacity: 0.5;
+}
+
+.base-flying {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.2rem;
+  opacity: 0;
+  animation: baseFly 2.5s infinite;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+@keyframes baseFly {
+  0% {
+    left: 25%;
+    opacity: 0;
+    transform: translateY(-50%) rotate(0deg) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-50%) rotate(180deg) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translateY(-50%) rotate(540deg) scale(1);
+  }
+  100% {
+    left: 75%;
+    opacity: 0;
+    transform: translateY(-50%) rotate(720deg) scale(0.5);
+  }
+}
+
+.base-flying:nth-child(2) { animation-delay: 0.6s; }
+.base-flying:nth-child(3) { animation-delay: 1.2s; }
+.base-flying:nth-child(4) { animation-delay: 1.8s; }
+
+/* ===== PHOTON GENERATION ANIMATION ===== */
+.photon-generation {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 30px;
+  padding: 25px;
+  margin: 20px 0;
+  position: relative;
+}
+
+.generator-box {
+  text-align: center;
+  padding: 20px;
+  border-radius: 12px;
+  background: rgba(0,255,136,0.05);
+  border: 2px solid rgba(0,255,136,0.3);
+}
+
+.photon-burst {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+
+.photon-pop {
+  display: inline-block;
+  font-size: 1.8rem;
+  animation: photonPop 2s infinite;
+  opacity: 0;
+  filter: drop-shadow(0 0 8px currentColor);
+}
+
+@keyframes photonPop {
+  0% {
+    transform: scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1.3) rotate(180deg);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1) rotate(360deg);
+    opacity: 1;
+  }
+  85% {
+    transform: scale(1) rotate(360deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.8) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.photon-pop:nth-child(1) { animation-delay: 0s; }
+.photon-pop:nth-child(2) { animation-delay: 0.2s; }
+.photon-pop:nth-child(3) { animation-delay: 0.4s; }
+.photon-pop:nth-child(4) { animation-delay: 0.6s; }
+.photon-pop:nth-child(5) { animation-delay: 0.8s; }
+.photon-pop:nth-child(6) { animation-delay: 1s; }
+.photon-pop:nth-child(7) { animation-delay: 1.2s; }
+.photon-pop:nth-child(8) { animation-delay: 1.4s; }
+
+/* ===== MEASUREMENT ANIMATION ===== */
+.measurement-visual {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  padding: 25px;
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+
+.detector-box {
+  text-align: center;
+  padding: 20px;
+  border-radius: 12px;
+  background: rgba(176,79,255,0.05);
+  border: 2px solid rgba(176,79,255,0.3);
+  position: relative;
+}
+
+.measurement-beam {
+  width: 100px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--channel), transparent);
+  position: relative;
+  margin: 0 10px;
+}
+
+.measuring-photon {
+  position: absolute;
+  font-size: 1.5rem;
+  animation: measureCollapse 2.5s infinite;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+@keyframes measureCollapse {
+  0% {
+    left: -20px;
+    opacity: 0;
+    transform: translateY(-50%) scale(1) rotate(0deg);
+    filter: blur(0px);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1) rotate(180deg);
+    filter: blur(0px);
+  }
+  70% {
+    left: 100px;
+    opacity: 1;
+    transform: translateY(-50%) scale(0.8) rotate(360deg);
+    filter: blur(0px);
+  }
+  85% {
+    opacity: 0.5;
+    filter: blur(3px);
+  }
+  100% {
+    left: 100px;
+    opacity: 0;
+    transform: translateY(-50%) scale(0.3) rotate(360deg);
+    filter: blur(5px);
+  }
+}
+
+.measuring-photon:nth-child(2) { animation-delay: 0.8s; }
+.measuring-photon:nth-child(3) { animation-delay: 1.6s; }
+
+.collapse-indicator {
+  font-size: 2rem;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { 
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  50% { 
+    transform: scale(1.2);
+    opacity: 1;
+  }
+}
+
+/* ===== LEGEND ===== */
+.legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 10px 0 16px;
+  font-size: 0.78rem;
+  color: var(--dim);
+}
+.leg-item { display: flex; align-items: center; gap: 5px; }
+
+/* ===== KEY DISPLAY ===== */
+.key-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; padding: 10px 5px; }
+.key-bit {
+  width: 34px; height: 34px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 0.9rem;
+}
+.kb-ok  { background: rgba(0,229,255,0.12); border: 1.5px solid var(--bit0); color: var(--bit0); }
+.kb-err { background: rgba(255,51,68,0.18);  border: 1.5px solid var(--eve); color: var(--eve); }
+
+/* ===== QBER ===== */
+.qber-wrap { text-align: center; padding: 14px 0 4px; }
+.qber-val  { font-size: 2.8rem; font-weight: 800; margin: 6px 0; }
+.qber-safe { color: var(--alice); }
+.qber-warn { color: #ffaa00; }
+.qber-danger { color: var(--eve); }
+.qber-bar  { width: 260px; height: 10px; background: var(--bg-card2); border-radius: 5px; margin: 8px auto; overflow: hidden; }
+.qber-fill { height: 100%; border-radius: 5px; transition: width 1.2s ease; }
+
+/* ===== INFO / BANNER ===== */
+.info-box {
+  background: rgba(68,136,255,0.07);
+  border: 1px solid rgba(68,136,255,0.28);
+  border-radius: 8px;
+  padding: 12px 15px;
+  font-size: 0.83rem;
+  color: #8ab4ff;
+  margin-top: 14px;
+  line-height: 1.6;
+}
+.banner {
+  border-radius: 8px;
+  padding: 13px 18px;
+  text-align: center;
+  margin-top: 13px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.banner.ok      { background: rgba(0,255,136,0.07); border: 1px solid rgba(0,255,136,0.3); color: var(--alice); }
+.banner.warn    { background: rgba(255,170,0,0.07);  border: 1px solid rgba(255,170,0,0.3); color: #ffaa00; }
+.banner.danger  { background: rgba(255,51,68,0.08);  border: 1px solid rgba(255,51,68,0.4); color: var(--eve); }
+
+.eve-alert {
+  background: rgba(255,51,68,0.08);
+  border: 1px solid rgba(255,51,68,0.4);
+  border-radius: 8px;
+  padding: 11px 16px;
+  color: var(--eve);
+  font-size: 0.86rem;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+/* ===== STAT ROW ===== */
+.stat-row {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  flex-wrap: wrap;
+  padding: 4px 0 10px;
+}
+.stat-item { text-align: center; }
+.stat-value { font-size: 1.5rem; font-weight: 800; }
+.stat-label { font-size: 0.72rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.8px; }
+
+/* ===== NAV ===== */
+.nav-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 20px 30px;
+  position: relative;
+  z-index: 1;
+}
+.btn-nav {
+  border-color: rgba(68,136,255,0.5);
+  color: var(--channel);
+  padding: 9px 20px;
+  min-width: 120px;
+}
+.btn-nav:hover:not(:disabled) {
+  background: var(--channel);
+  color: #fff;
+  box-shadow: 0 0 18px rgba(68,136,255,0.4);
+}
+.btn-nav:disabled { opacity: 0.25; cursor: not-allowed; }
+.step-ctr { color: var(--dim); font-size: 0.88rem; min-width: 70px; text-align: center; }
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 620px) {
+  .si-line  { width: 22px; }
+  .si-label { font-size: 0.52rem; max-width: 55px; }
+  .qtable   { font-size: 0.78rem; }
+  .qtable td { padding: 7px 3px; }
+  .ph       { font-size: 1.25rem; }
+  .photon-animated { font-size: 1.3rem; }
+  .base-exchange { flex-direction: column; gap: 20px; }
+  .base-stream { display: none; }
+  .photon-generation { flex-direction: column; }
+  .measurement-visual { flex-direction: column; gap: 15px; }
+  .measurement-beam { width: 60px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Starfield -->
+<div class="stars" id="stars"></div>
+
+<!-- Header -->
+<header class="header">
+  <h1>⚛ BB84 · Distribución Cuántica de Claves</h1>
+  <p class="subtitle">Protocolo Bennett &amp; Brassard, 1984 — QKD Interactivo</p>
+</header>
+
+<!-- Top controls -->
+<div class="top-controls">
+  <button class="btn btn-new" onclick="newSim()">↺ Nueva Simulación</button>
+  <button class="btn btn-eve" id="eveBtn" onclick="toggleEve()">🕵 Activar a Eve</button>
+</div>
+
+<!-- Step indicator -->
+<div class="step-indicator" id="stepInd"></div>
+
+<!-- Main content -->
+<main class="main">
+  <p class="step-desc" id="stepDesc"></p>
+  <div id="stepView"></div>
+</main>
+
+<!-- Navigation -->
+<div class="nav-row">
+  <button class="btn btn-nav" id="btnPrev" onclick="prevStep()">← Anterior</button>
+  <span class="step-ctr" id="stepCtr"></span>
+  <button class="btn btn-nav" id="btnNext" onclick="nextStep()">Siguiente →</button>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+// BB84 QKD — SIMULACIÓN INTERACTIVA
+// ════════════════════════════════════════════
+
+const N = 10; // qubits a simular
+
+const STEPS = [
+  { n:1, lbl:'Generación\nAlice',    desc:'Alice genera bits y bases aleatorias, creando fotones con polarización cuántica.' },
+  { n:2, lbl:'Transmisión\nCanal',   desc:'Los fotones viajan por el canal cuántico hacia Bob. Eve puede interceptarlos.' },
+  { n:3, lbl:'Medición\nBob',        desc:'Bob elige sus propias bases aleatorias para medir los fotones entrantes.' },
+  { n:4, lbl:'Discusión\nPública',   desc:'Alice y Bob comparan públicamente sus BASES (nunca los bits medidos).' },
+  { n:5, lbl:'Clave\nFinal + QBER',  desc:'Se extraen los bits de posiciones coincidentes. El QBER detecta a Eve.' }
+];
+
+const S = {
+  step: 1,
+  eveOn: false,
+  aBits: [], aBases: [],          // Alice
+  eBases: [], eBits: [],          // Eve
+  txPhotons: [],                  // lo que recibe Bob (pos. alterado por Eve)
+  bBases: [], bBits: [],          // Bob
+  match: [],                      // posiciones con bases iguales
+  aKey: [], bKey: [],             // claves extraídas
+  keyErrs: [],
+  qber: 0
+};
+
+// ── Helpers ──────────────────────────────────
+const rbit  = () => Math.random() < 0.5 ? 0 : 1;
+const rbase = () => Math.random() < 0.5 ? '+' : 'x';
+
+const PH_MAP = {
+  '+0': { sym:'↕', cls:'ph-v'  },
+  '+1': { sym:'↔', cls:'ph-h'  },
+  'x0': { sym:'↗', cls:'ph-d0' },
+  'x1': { sym:'↘', cls:'ph-d1' }
+};
+const phProps = (bit, base) => PH_MAP[`${base}${bit}`];
+const phHtml  = (bit, base, extra='') => {
+  const p = phProps(bit, base);
+  return `<span class="ph ${p.cls}" ${extra}>${p.sym}</span>`;
+};
+const bitHtml  = b  => `<span class="bit-b b${b}">${b}</span>`;
+const baseHtml = bs => `<span class="base-b ${bs==='+'?'base-rect':'base-diag'}">${bs==='+'?'⊕':'⊗'}</span>`;
+
+// ── Simulation ────────────────────────────────
+function simulate() {
+  const s = S;
+  s.aBits  = Array.from({length:N}, rbit);
+  s.aBases = Array.from({length:N}, rbase);
+
+  // Eve's random measurement bases
+  s.eBases = Array.from({length:N}, rbase);
+  s.eBits  = s.aBits.map((b,i) =>
+    s.aBases[i] === s.eBases[i] ? b : rbit()
+  );
+
+  // What Bob physically receives
+  s.txPhotons = s.aBits.map((b,i) =>
+    s.eveOn
+      ? { bit: s.eBits[i], base: s.eBases[i] }
+      : { bit: b,          base: s.aBases[i] }
+  );
+
+  // Bob measures
+  s.bBases = Array.from({length:N}, rbase);
+  s.bBits  = s.txPhotons.map((ph,i) =>
+    ph.base === s.bBases[i] ? ph.bit : rbit()
+  );
+
+  // Matching bases (Alice ↔ Bob)
+  s.match  = s.aBases.map((ba,i) => ba === s.bBases[i]);
+  s.aKey   = []; s.bKey = [];
+  for (let i=0; i<N; i++) {
+    if (s.match[i]) { s.aKey.push(s.aBits[i]); s.bKey.push(s.bBits[i]); }
+  }
+  s.keyErrs = s.aKey.map((b,i) => b !== s.bKey[i]);
+  s.qber    = s.aKey.length ? s.keyErrs.filter(Boolean).length / s.aKey.length * 100 : 0;
+}
+
+// ── Controls ──────────────────────────────────
+function newSim()    { simulate(); S.step=1; render(); }
+function prevStep()  { if (S.step>1) { S.step--; render(); } }
+function nextStep()  { if (S.step<5) { S.step++; render(); } }
+function toggleEve() {
+  S.eveOn = !S.eveOn;
+  const b = document.getElementById('eveBtn');
+  b.classList.toggle('active', S.eveOn);
+  b.textContent = S.eveOn ? '🕵 Eve ACTIVA ▶' : '🕵 Activar a Eve';
+  simulate(); render();
+}
+
+// ── Render ────────────────────────────────────
+function render() {
+  renderIndicator();
+  renderContent();
+  renderNav();
+}
+
+function renderIndicator() {
+  let h = '';
+  STEPS.forEach((s,i) => {
+    const st = S.step===s.n ? 'active' : S.step>s.n ? 'done' : '';
+    const tick = S.step>s.n ? '✓' : s.n;
+    h += `<div class="si-item ${st}">
+      <div class="si-circle">${tick}</div>
+      <div class="si-label">${s.lbl.replace('\n','<br>')}</div>
+    </div>`;
+    if (i < STEPS.length-1) {
+      const ldc = S.step > s.n ? 'done' : '';
+      h += `<div class="si-line ${ldc}"></div>`;
+    }
+  });
+  document.getElementById('stepInd').innerHTML  = h;
+  document.getElementById('stepDesc').textContent = STEPS[S.step-1].desc;
+}
+
+function renderNav() {
+  document.getElementById('btnPrev').disabled = S.step===1;
+  document.getElementById('btnNext').disabled = S.step===5;
+  document.getElementById('stepCtr').textContent = `Paso ${S.step} / 5`;
+}
+
+function renderContent() {
+  const v = document.getElementById('stepView');
+  const d = document.createElement('div');
+  d.className = 'step-view';
+  d.innerHTML = [null, step1, step2, step3, step4, step5][S.step]();
+  v.innerHTML = '';
+  v.appendChild(d);
+}
+
+// ── STEP 1: Alice ─────────────────────────────
+function step1() {
+  const { aBits:ab, aBases:ab2 } = S;
+  let rows = '';
+  for (let i=0; i<N; i++) {
+    rows += `<tr>
+      <td class="pos">${i+1}</td>
+      <td>${bitHtml(ab[i])}</td>
+      <td>${baseHtml(ab2[i])}</td>
+      <td>${phHtml(ab[i], ab2[i])}</td>
+    </tr>`;
+  }
+  
+  // Animación de generación de fotones
+  const photonGenAnim = `
+    <div class="card alice-c" style="margin-bottom:16px;">
+      <div class="card-title">⚡ Generador Cuántico de Fotones</div>
+      <div class="photon-generation">
+        <div class="generator-box">
+          <div style="font-size:2.5rem;margin-bottom:10px;">⚛️</div>
+          <div style="font-weight:700;color:var(--alice);font-size:1rem;">FUENTE CUÁNTICA</div>
+          <div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Generando fotones...</div>
+          <div class="photon-burst">
+            <span class="photon-pop ph-v">↕</span>
+            <span class="photon-pop ph-h">↔</span>
+            <span class="photon-pop ph-d0">↗</span>
+            <span class="photon-pop ph-d1">↘</span>
+            <span class="photon-pop ph-v">↕</span>
+            <span class="photon-pop ph-d0">↗</span>
+            <span class="photon-pop ph-h">↔</span>
+            <span class="photon-pop ph-d1">↘</span>
+          </div>
+        </div>
+      </div>
+      <div style="text-align:center;padding:10px;color:var(--dim);font-size:0.8rem;">
+        ✨ Cada fotón codifica un bit cuántico según la base elegida ✨
+      </div>
+    </div>
+  `;
+  
+  return `
+    ${photonGenAnim}
+    <div class="card alice-c">
+      <div class="card-title">📋 Tabla de Preparación de Alice</div>
+      <table class="qtable">
+        <thead><tr>
+          <th>#</th><th>Bit</th><th>Base</th><th>Fotón</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    ${legendHtml()}
+    <div class="info-box">
+      <strong>Codificación cuántica:</strong> Cada bit se codifica en la polarización de un fotón según la base elegida.
+      Base ⊕ (rectilínea): ↕ = bit 0, ↔ = bit 1.
+      Base ⊗ (diagonal): ↗ = bit 0, ↘ = bit 1.<br>
+      Sin conocer la base empleada, no existe ninguna medida que permita extraer el bit sin probabilidad de error.
+    </div>`;
+}
+
+// ── STEP 2: Transmission ──────────────────────
+function step2() {
+  const { aBits:ab, aBases:ab2, eBases:eb, eBits:bi, txPhotons:tx, eveOn } = S;
+
+  let alicePhs = ab.map((b,i) => phHtml(b, ab2[i], `title="Base:${ab2[i]} Bit:${b}"`)).join('');
+  let txPhs    = tx.map((p,i) => {
+    const changed = eveOn && (p.bit!==ab[i] || p.base!==ab2[i]);
+    const extra   = changed ? 'style="filter:drop-shadow(0 0 6px var(--eve));" title="⚠ Alterado por Eve"' : `title="Base:${p.base} Bit:${p.bit}"`;
+    return phHtml(p.bit, p.base, extra);
+  }).join('');
+
+  let eveAlert = '';
+  let eveTable = '';
+  if (eveOn) {
+    eveAlert = `<div class="eve-alert">⚠️ <div><strong>Eve está interceptando</strong> — Mide cada fotón con una base aleatoria y re-emite un nuevo fotón según su resultado. Si su base difiere de la de Alice, el fotón queda en un estado cuántico diferente, introduciendo errores detectables.</div></div>`;
+
+    let rows = '';
+    for (let i=0; i<N; i++) {
+      const baseOk = ab2[i] === eb[i];
+      rows += `<tr>
+        <td class="pos">${i+1}</td>
+        <td>${phHtml(ab[i],ab2[i])}</td>
+        <td>${baseHtml(eb[i])}</td>
+        <td>${phHtml(bi[i],eb[i])}</td>
+        <td class="${!baseOk?'td-error':'td-ok'}">${phHtml(tx[i].bit,tx[i].base)} ${!baseOk?'<span style="color:var(--eve);font-size:0.7rem">⚠</span>':''}</td>
+      </tr>`;
+    }
+    eveTable = `<div class="card eve-c">
+      <div class="card-title">🕵 Eve — Intercepción y Re-emisión</div>
+      <table class="qtable">
+        <thead><tr>
+          <th>#</th><th>Recibe de Alice</th><th>Base de Eve</th><th>Eve mide</th><th>Re-envía a Bob</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+  }
+
+  // Fotones animados para visualización
+  const animPhotons = `
+    <span class="photon-animated ph-v">↕</span>
+    <span class="photon-animated ph-d0">↗</span>
+    <span class="photon-animated ph-h">↔</span>
+    <span class="photon-animated ph-d1">↘</span>
+    <span class="photon-animated ph-v">↕</span>
+    <span class="photon-animated ph-d0">↗</span>
+  `;
+
+  const midHtml = eveOn
+    ? `<div class="ch-arrow"><div class="arrow-line">${animPhotons}</div><div style="font-size:.68rem;color:var(--bit0)">→ fotones →</div></div>
+       <div class="party-box eve-box"><div style="font-size:1.4rem">🕵</div><div style="font-weight:700;color:var(--eve);margin:4px 0">EVE</div><div style="font-size:.72rem;color:var(--dim)">intercepta</div></div>
+       <div class="ch-arrow"><div class="arrow-line">${animPhotons}</div><div style="font-size:.68rem;color:var(--eve)">→ alterados →</div></div>`
+    : `<div class="ch-arrow"><div class="arrow-line">${animPhotons}</div><div style="font-size:.68rem;color:var(--bit0)">→→→ fotones →→→</div><div style="font-size:.68rem;color:var(--dim)">canal limpio</div></div>`;
+
+  return `
+    ${eveAlert}
+    <div class="card ch-c">
+      <div class="card-title">📡 Canal Cuántico</div>
+      <div class="tx-visual">
+        <div class="party-box alice-box">
+          <div style="font-size:1.4rem;margin-bottom:6px">👩‍💻</div>
+          <div style="font-weight:700;color:var(--alice);margin-bottom:8px">ALICE</div>
+          <div class="ph-stream">${alicePhs}</div>
+        </div>
+        ${midHtml}
+        <div class="party-box bob-box">
+          <div style="font-size:1.4rem;margin-bottom:6px">👨‍💻</div>
+          <div style="font-weight:700;color:var(--bob);margin-bottom:8px">BOB</div>
+          <div class="ph-stream">${txPhs}</div>
+        </div>
+      </div>
+    </div>
+    ${eveTable}
+    <div class="info-box">
+      <strong>Teorema de no-clonación:</strong> Eve no puede copiar un fotón desconocido sin perturbarlo.
+      Al medirlo, colapsa la función de onda y debe re-emitir un nuevo fotón. Si su base es incorrecta (ocurre ~50% de las veces),
+      introduce una perturbación que resultará en ~25% de errores en la clave compartida.
+    </div>`;
+}
+
+// ── STEP 3: Bob ───────────────────────────────
+function step3() {
+  const { txPhotons:tx, bBases:bb, bBits:bbt } = S;
+  let rows = '';
+  for (let i=0; i<N; i++) {
+    rows += `<tr>
+      <td class="pos">${i+1}</td>
+      <td>${phHtml(tx[i].bit, tx[i].base)}</td>
+      <td>${baseHtml(bb[i])}</td>
+      <td>${phHtml(bbt[i], bb[i])}</td>
+      <td>${bitHtml(bbt[i])}</td>
+    </tr>`;
+  }
+  
+  // Animación de medición cuántica
+  const measurementAnim = `
+    <div class="card bob-c" style="margin-bottom:16px;">
+      <div class="card-title">🔬 Proceso de Medición Cuántica</div>
+      <div class="measurement-visual">
+        <div style="text-align:center;">
+          <div style="font-size:1.5rem;color:var(--channel);">📡</div>
+          <div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Fotones<br>entrantes</div>
+        </div>
+        
+        <div class="measurement-beam">
+          <span class="measuring-photon ph-v">↕</span>
+          <span class="measuring-photon ph-d0">↗</span>
+          <span class="measuring-photon ph-h">↔</span>
+        </div>
+        
+        <div class="detector-box">
+          <div class="collapse-indicator">⚡</div>
+          <div style="font-weight:700;color:var(--bob);font-size:1rem;margin-top:10px;">DETECTOR</div>
+          <div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Base: ${baseHtml(bb[0])} ${baseHtml(bb[1])} ${baseHtml(bb[2])}</div>
+          <div style="font-size:0.7rem;color:var(--dim);margin-top:8px;">⚡ Colapso de función de onda ⚡</div>
+        </div>
+        
+        <div style="text-align:center;">
+          <div style="font-size:1.5rem;color:var(--bob);">📊</div>
+          <div style="font-size:0.75rem;color:var(--dim);margin-top:5px;">Bits<br>medidos</div>
+        </div>
+      </div>
+    </div>
+  `;
+  
+  return `
+    ${measurementAnim}
+    <div class="card bob-c">
+      <div class="card-title">📋 Tabla de Mediciones de Bob</div>
+      <table class="qtable">
+        <thead><tr>
+          <th>#</th><th>Fotón recibido</th><th>Base de Bob</th><th>Resultado</th><th>Bit</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    ${legendHtml()}
+    <div class="info-box">
+      <strong>Colapso de la función de onda:</strong>
+      Si Bob elije la misma base que Alice usó para codificar, obtiene el bit original con 100% de fidelidad.
+      Si elige la base errónea, el fotón colapsa aleatoriamente: 50% probabilidad de cada resultado.
+      Estos bits descartados no forman parte de la clave — se eliminarán en el siguiente paso.
+    </div>`;
+}
+
+// ── STEP 4: Public discussion ─────────────────
+function step4() {
+  const { aBits:ab, aBases:ab2, bBases:bb, bBits:bbt, match } = S;
+  const matchCnt = match.filter(Boolean).length;
+  let rows = '';
+  for (let i=0; i<N; i++) {
+    const m = match[i];
+    rows += `<tr>
+      <td class="pos">${i+1}</td>
+      <td>${bitHtml(ab[i])}</td>
+      <td>${baseHtml(ab2[i])}</td>
+      <td>${baseHtml(bb[i])}</td>
+      <td>${bitHtml(bbt[i])}</td>
+      <td class="${m?'td-match':'td-nomatch'}">${m?'<span style="color:var(--match)">✓ Coincide</span>':'<span style="color:var(--nomatch)">✗ Descarta</span>'}</td>
+    </tr>`;
+  }
+  
+  // Animación de intercambio de bases
+  const baseExchangeAnim = `
+    <div class="card ch-c" style="margin-bottom:16px;">
+      <div class="card-title">📡 Intercambio Público de Bases</div>
+      <div class="base-exchange">
+        <div class="base-sender">
+          <div class="base-icon" style="color:var(--alice);">👩‍💻</div>
+          <div style="font-weight:700;color:var(--alice);font-size:0.9rem;">ALICE</div>
+          <div style="font-size:0.75rem;color:var(--dim);">envía bases</div>
+        </div>
+        <div class="base-stream">
+          <span class="base-flying" style="color:var(--alice);">⊕</span>
+          <span class="base-flying" style="color:var(--alice);">⊗</span>
+          <span class="base-flying" style="color:var(--alice);">⊕</span>
+          <span class="base-flying" style="color:var(--alice);">⊗</span>
+        </div>
+        <div class="base-receiver">
+          <div class="base-icon" style="color:var(--bob);">👨‍💻</div>
+          <div style="font-weight:700;color:var(--bob);font-size:0.9rem;">BOB</div>
+          <div style="font-size:0.75rem;color:var(--dim);">compara bases</div>
+        </div>
+      </div>
+      <div style="text-align:center;padding:10px;color:var(--dim);font-size:0.8rem;">
+        ↔️ Canal clásico público (sin secretos) ↔️
+      </div>
+    </div>
+  `;
+  
+  return `
+    ${baseExchangeAnim}
+    <div class="card ch-c">
+      <div class="card-title">📊 Resultado de la Comparación</div>
+      <div class="stat-row" style="margin-bottom:12px;">
+        <div class="stat-item"><div class="stat-value" style="color:var(--match)">${matchCnt}</div><div class="stat-label">bases coinciden</div></div>
+        <div class="stat-item"><div class="stat-value" style="color:var(--nomatch)">${N-matchCnt}</div><div class="stat-label">bases descartar</div></div>
+      </div>
+      <table class="qtable">
+        <thead><tr>
+          <th>#</th><th>Bit Alice</th><th>Base Alice</th><th>Base Bob</th><th>Bit Bob</th><th>Resultado</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="info-box">
+      <strong>Canal clásico público:</strong> Alice y Bob anuncian abiertamente sus listas de <em>bases</em> (⊕ / ⊗),
+      pero NUNCA revelan los bits medidos. Solo se conservan las posiciones donde ambos eligieron la misma base.
+      Esta información sobre bases no compromete la seguridad de la clave.
+    </div>`;
+}
+
+// ── STEP 5: Key + QBER ────────────────────────
+function step5() {
+  const { aKey, bKey, keyErrs, qber, eveOn } = S;
+  const errCnt  = keyErrs.filter(Boolean).length;
+  const keyLen  = aKey.length;
+
+  const aKeyH = aKey.length
+    ? aKey.map((b)       => `<div class="key-bit kb-ok">${b}</div>`).join('')
+    : '<span style="color:var(--dim)">— sin bits —</span>';
+  const bKeyH = bKey.length
+    ? bKey.map((b,i)     => `<div class="key-bit ${keyErrs[i]?'kb-err':'kb-ok'}">${b}</div>`).join('')
+    : '<span style="color:var(--dim)">— sin bits —</span>';
+
+  // QBER visualization
+  const qberClass = qber >= 11 ? 'qber-danger' : qber > 5 ? 'qber-warn' : 'qber-safe';
+  const barColor  = qber >= 11 ? 'var(--eve)' : qber > 5 ? '#ffaa00' : 'var(--alice)';
+  const barW      = Math.min(qber / 30 * 100, 100);
+
+  let banner;
+  if (!eveOn) {
+    banner = `<div class="banner ok">✅ Canal limpio — QBER = 0%. No se detectó ninguna intercepción. La clave de ${keyLen} bits puede usarse para comunicación cifrada segura (por ejemplo, con cifrado de Vernam).</div>`;
+  } else if (qber < 11) {
+    banner = `<div class="banner warn">⚠️ Eve estuvo presente, pero con solo ${keyLen} bits de muestra el QBER (${qber.toFixed(1)}%) quedó por debajo del umbral del 11%. En un protocolo real se requeriría más muestra estadística para decidir con confianza.</div>`;
+  } else {
+    banner = `<div class="banner danger">🚨 CLAVE COMPROMETIDA — QBER = ${qber.toFixed(1)}% supera el umbral del 11%. La presencia de Eve fue detectada. Se aborta el protocolo y se descarta la clave. Se requiere un nuevo canal seguro para reiniciar.</div>`;
+  }
+
+  return `
+    <div class="card gold-c">
+      <div class="card-title">🔑 Clave Extraída (${keyLen} bits)</div>
+      <div style="margin-bottom:14px;">
+        <div style="color:var(--alice);font-size:.8rem;margin-bottom:4px;">Clave de Alice</div>
+        <div class="key-row">${aKeyH}</div>
+      </div>
+      <div style="margin-bottom:6px;">
+        <div style="color:var(--bob);font-size:.8rem;margin-bottom:4px;">Clave de Bob ${eveOn && errCnt>0?`<span style="color:var(--eve);font-size:.75rem">(${errCnt} error${errCnt>1?'es':''}  resaltado${errCnt>1?'s':''})</span>`:''}</div>
+        <div class="key-row">${bKeyH}</div>
+      </div>
+
+      <div class="qber-wrap">
+        <div style="color:var(--dim);font-size:.82rem;">Tasa de Error Cuántico · QBER</div>
+        <div class="qber-val ${qberClass}">${eveOn ? qber.toFixed(1)+'%' : '0.0%'}</div>
+        <div class="qber-bar">
+          <div class="qber-fill" style="width:${eveOn?barW:0}%;background:${barColor};"></div>
+        </div>
+        <div style="font-size:.75rem;color:var(--dim);">Umbral de seguridad estándar: 11%</div>
+      </div>
+    </div>
+
+    ${banner}
+
+    <div class="info-box">
+      <strong>¿Por qué el QBER delata a Eve?</strong><br>
+      Cuando Eve mide con la base incorrecta (~50% de las veces), el fotón re-emitido colapsa en un estado
+      erróneo para Alice/Bob. Esto introduce un error en ~25% de los bits que Alice y Bob
+      conservarían (posiciones de base coincidente). Este 25% de QBER es intrínseco: Eve no puede
+      bajar ese valor sin tener información perfecta de las bases de Alice, lo cual es imposible antes
+      de la discusión pública. Por eso la Mecánica Cuántica garantiza la seguridad del canal.
+    </div>`;
+}
+
+// ── Legend ────────────────────────────────────
+function legendHtml() {
+  return `<div class="legend">
+    <div class="leg-item"><span class="ph ph-v">↕</span> Base ⊕, Bit 0</div>
+    <div class="leg-item"><span class="ph ph-h">↔</span> Base ⊕, Bit 1</div>
+    <div class="leg-item"><span class="ph ph-d0">↗</span> Base ⊗, Bit 0</div>
+    <div class="leg-item"><span class="ph ph-d1">↘</span> Base ⊗, Bit 1</div>
+    <div class="leg-item"><span class="bit-b b0">0</span> Bit 0 (cian)</div>
+    <div class="leg-item"><span class="bit-b b1">1</span> Bit 1 (magenta)</div>
+  </div>`;
+}
+
+// ── Starfield ─────────────────────────────────
+(function makeStars() {
+  const el = document.getElementById('stars');
+  for (let i=0; i<80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const sz = Math.random()*2+0.5;
+    s.style.cssText = `width:${sz}px;height:${sz}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--dur:${(Math.random()*4+2).toFixed(1)}s;animation-delay:${(Math.random()*5).toFixed(1)}s`;
+    el.appendChild(s);
+  }
+})();
+
+// ── Init ──────────────────────────────────────
+simulate();
+render();
+</script>
+</body>
+</html>
