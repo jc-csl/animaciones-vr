@@ -21,17 +21,26 @@ Ejemplos interactivos para el navegador (Three.js / WebXR, compatibles con Meta 
 │   ├── escenarios/             Entornos a escala real
 │   ├── skyboxes/               Esferas de cielo para el fondo
 │   └── catalogo.json           Índice que lee el visor (generado)
-├── shared/vr-utils.js          Código común: skybox, cielo procedural, ajuste para VR
+├── shared/                     Código común: skybox y VR (vr-utils.js), botón «← Galería» (nav.js), aviso file:// (file-guard.js)
 ├── herramientas/generar_catalogo.py
-└── start-server.bat            Servidor local en http://localhost:8000
+├── herramientas/servidor.py     Servidor local (tipos MIME correctos, puerto libre)
+└── start-server.bat            Lanza el servidor local y abre el navegador
 ```
 
 ## Cómo verlo
 
-**En local:** ejecuta `start-server.bat` (o `python -m http.server 8000` en esta carpeta) y abre <http://localhost:8000>.
-No abras los HTML con doble clic: con `file://` el navegador bloquea la carga de los `.glb`.
+**Web (GitHub Pages):** https://jc-csl.github.io/animaciones-vr/
+Funciona con HTTPS, que es obligatorio para el botón *ENTER VR* en Meta Quest.
 
-**En la web / Meta Quest:** la versión publicada en GitHub Pages funciona con HTTPS, que WebXR necesita para el botón *ENTER VR*.
+**En local:** haz doble clic en `start-server.bat` (o ejecuta `python herramientas/servidor.py`). Se abrirá <http://localhost:8000>, o el siguiente puerto libre si el 8000 está ocupado.
+- `start-server.bat --red` lo hace accesible desde otros equipos de la red local, aunque sin VR porque WebXR exige HTTPS.
+- Con doble clic sobre los HTML (`file://`), **solo** funcionan la galería y las animaciones AWS, BB84, Entrelazamiento y Esfera de Bloch. El visor y Leprechaun 3D necesitan servidor, porque el navegador bloquea los módulos JS y los `.glb`, y lo indican con un aviso.
+
+| Página | Doble clic (`file://`) | Servidor local | GitHub Pages |
+|---|:-:|:-:|:-:|
+| Galería | ✅ (sin lista de modelos) | ✅ | ✅ |
+| AWS, BB84, Entrelazamiento, Esfera de Bloch | ✅ | ✅ | ✅ |
+| Leprechaun 3D, Visor 3D | ⚠️ aviso | ✅ | ✅ + VR |
 
 ## Visor 3D
 

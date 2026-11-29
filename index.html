@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Animaciones VR y visor 3D — Galería</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🥽%3C/text%3E%3C/svg%3E">
     <style>
         :root { --bg: #0d111a; --card: #161d2b; --fg: #e8ecf3; --muted: #9aa5b8; --accent: #4cc38a; --border: rgba(255,255,255,.1); }
         * { box-sizing: border-box; }
@@ -21,6 +22,13 @@
         .card .tags { margin-top: auto; padding-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
         .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: #243049; color: var(--muted); }
         .note { margin-top: 36px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; }
+        .card { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+        .card .links { display: flex; gap: 14px; margin-top: auto; padding-top: 6px; font-size: 14px; }
+        .card .links a { color: var(--accent); text-decoration: none; }
+        .card .links a:hover { text-decoration: underline; }
+        .extra { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+        .extra a { color: var(--accent); }
+        #local-warn { display: none; margin: 0 0 24px; padding: 14px 16px; border-radius: 10px; background: rgba(230,160,40,.12); border: 1px solid rgba(230,160,40,.5); font-size: 14px; }
         code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; color: var(--fg); }
     </style>
 </head>
@@ -28,6 +36,11 @@
 <main>
     <h1>Animaciones VR y visor 3D</h1>
     <p class="lead">Ejemplos interactivos en el navegador (Three.js / WebXR) y un visor para los modelos 3D del repositorio.</p>
+    <div id="local-warn">
+        ⚠️ Has abierto la galería con doble clic (<code>file://</code>). Las animaciones AWS, BB84, Entrelazamiento y Esfera de Bloch
+        funcionan así, pero <b>el visor 3D y Leprechaun 3D necesitan un servidor</b>: ejecuta <code>start-server.bat</code>
+        y se abrirá <code>http://localhost:8000</code>.
+    </div>
 
     <h2>Visor 3D</h2>
     <div class="grid">
@@ -71,6 +84,10 @@
             <span class="tags"><span class="tag">HTML/JS</span></span>
         </a>
     </div>
+    <p class="extra">Recursos: <a href="animaciones/entrelazamiento-cuantico/qbits-entanglement.gif">GIF animado del entrelazamiento de qubits</a> (1,5 MB)</p>
+
+    <h2>Modelos 3D</h2>
+    <div class="grid" id="models"><p class="extra">Cargando lista de modelos…</p></div>
 
     <p class="note">
         Para usar los modelos 3D en local no abras los HTML con doble clic: ejecuta <code>start-server.bat</code>
@@ -78,5 +95,28 @@
         Para VR en Meta Quest se necesita HTTPS: usa la versión publicada en GitHub Pages.
     </p>
 </main>
+<script>
+    // Aviso al abrir con doble clic y listado de modelos desde modelos/catalogo.json
+    var isFile = location.protocol === 'file:';
+    if (isFile) document.getElementById('local-warn').style.display = 'block';
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var roles = { modelo: 'model', escenario: 'scene', fondo: 'sky' };
+    fetch('modelos/catalogo.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (data) {
+        document.getElementById('models').innerHTML = data.modelos.map(function (c) {
+            var param = roles[c.uso] || 'model';
+            var view = 'visor/index.html?' + (param === 'model' ? 'model=' + encodeURIComponent(c.id) :
+                'model=&' + param + '=' + encodeURIComponent(c.id) + (param === 'sky' ? '' : '&sky=skyboxes__XR_Arnasa_Skybox'));
+            return '<div class="card"><span class="t">' + esc(c.titulo || c.nombre) + '</span>' +
+                '<span class="d">' + esc(c.categoria) + ' · ' + esc(c.formato) + ' · ' + (c.bytes / 1048576).toFixed(1) + ' MB' +
+                (c.vertices ? ' · ' + c.vertices.toLocaleString('es-ES') + ' vértices' : '') + '</span>' +
+                (c.licencia ? '<span class="d" style="font-size:12px">Licencia: ' + esc(c.licencia.replace(/\s*\(https?:[^)]*\)/, '')) + '</span>' : '') +
+                '<span class="links"><a href="' + view + '">Ver en el visor →</a><a href="modelos/' + esc(c.archivo) + '" download>Descargar</a></span></div>';
+        }).join('');
+    }).catch(function () {
+        document.getElementById('models').innerHTML = '<p class="extra">' + (isFile
+            ? 'La lista de modelos no puede leerse con doble clic. Ejecuta <code>start-server.bat</code> o abre la carpeta <code>modelos/</code>.'
+            : 'No se pudo leer <code>modelos/catalogo.json</code>.') + '</p>';
+    });
+</script>
 </body>
 </html>
